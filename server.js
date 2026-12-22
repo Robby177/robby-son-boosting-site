@@ -65,7 +65,7 @@ app.get('/api/config', (_req,res) => {
 app.post('/api/orders', asyncRoute(async (req,res) => {
  const {name,email,platform,service,profile,quantity,paymentCode=''} = req.body || {};
  if (![name,email,platform,service,profile].every(v => typeof v === 'string' && v.trim()) ||
-     typeof paymentCode !== 'string' || !/^[A-Za-z0-9]{6,30}$/.test(paymentCode.trim()) || !/^\\S+@\\S+\\.\\S+$/.test(email) || !services[platform]?.includes(service) ||
+     typeof paymentCode !== 'string' || !/^[A-Za-z0-9]{6,30}$/.test(paymentCode.trim()) || !/^\S+@\S+\.\S+$/.test(email) || !services[platform]?.includes(service) ||
      !Number.isInteger(quantity) || quantity < 100 || quantity > 100000 ||
      name.length > 80 || email.length > 120 || profile.length > 300 || paymentCode.length > 30) {
    return res.status(400).json({error:'Please check your details. Minimum quantity is 100.'});
@@ -99,7 +99,7 @@ app.post('/api/orders', asyncRoute(async (req,res) => {
 app.get('/api/track', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false }), asyncRoute(async (req,res) => {
  const orderId = Number(req.query.order);
  const email = typeof req.query.email === 'string' ? req.query.email.trim().toLowerCase() : '';
- if (!Number.isSafeInteger(orderId) || orderId < 1 || !/^\\S+@\\S+\\.\\S+$/.test(email)) {
+ if (!Number.isSafeInteger(orderId) || orderId < 1 || !/^\S+@\S+\.\S+$/.test(email)) {
    return res.status(400).json({error:'Enter a valid order number and checkout email.'});
  }
  const result = await query('SELECT id,email,platform,service,quantity,amount,status,created_at FROM orders WHERE id=$1 AND email=$2',[orderId,email]);
