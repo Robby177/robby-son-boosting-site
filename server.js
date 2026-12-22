@@ -116,8 +116,8 @@ app.get('/api/admin/summary',requireAdmin,(_req,res) => {
  SUM(CASE WHEN status='Completed' THEN 1 ELSE 0 END) AS completed,
  SUM(CASE WHEN suspicious=1 THEN 1 ELSE 0 END) AS flagged,
  SUM(CASE WHEN payment_verified=1 THEN amount ELSE 0 END) AS verified_revenue,
- SUM(CASE WHEN payment_verified=1 AND date(created_at)=date('now') THEN amount ELSE 0 END) AS today_revenue,
- SUM(CASE WHEN payment_verified=1 AND strftime('%Y-%m',created_at)=strftime('%Y-%m','now') THEN amount ELSE 0 END) AS month_revenue
+ SUM(CASE WHEN payment_verified=1 AND date(created_at,'+3 hours')=date('now','+3 hours') THEN amount ELSE 0 END) AS today_revenue,
+ SUM(CASE WHEN payment_verified=1 AND strftime('%Y-%m',created_at,'+3 hours')=strftime('%Y-%m','now','+3 hours') THEN amount ELSE 0 END) AS month_revenue
  FROM orders`).get();
  const latest = db.prepare('SELECT COALESCE(MAX(id),0) AS latest_order_id FROM orders').get();
  res.json({...totals,...latest});
