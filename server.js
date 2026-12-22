@@ -73,7 +73,7 @@ function validPublicUrl(value) {
 app.post('/api/preorders', asyncRoute(async (req,res) => {
  const {name,email,platform,service} = req.body || {};
  if (![name,email,platform,service].every(v => typeof v === 'string' && v.trim()) ||
-     !/^\\S+@\\S+\\.\\S+$/.test(email.trim()) || !services[platform]?.includes(service) ||
+     !/^\S+@\S+\.\S+$/.test(email.trim()) || !services[platform]?.includes(service) ||
      name.trim().length > 80 || email.trim().length > 120) {
   return res.status(400).json({error:'Please enter your name, valid email, platform and service.'});
  }
