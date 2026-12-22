@@ -17,7 +17,7 @@
    $('r-status').textContent=data.status;$('r-status').className='status'+(data.status==='Completed'?' done':data.status==='Rejected'?' rejected':'');
    const paymentPanel=$('payment-panel'),paymentForm=$('payment-form');
    if(data.status==='Awaiting payment'&&!data.paymentVerified){
-    $('payment-instructions').textContent=data.paymentNumber?'Your order is saved. Pay the KSh 50 starter fee to Pochi la Biashara number '+data.paymentNumber+'. Then submit your M-Pesa transaction code. We will verify it manually.':'Your order is saved. The KSh 50 starter fee is due. Contact the business to confirm Pochi payment details.';
+    $('payment-instructions').textContent=data.paymentNumber?'Your order is saved. Pay KSh '+Number(data.amount).toLocaleString('en-KE')+' to Pochi la Biashara number '+data.paymentNumber+'. Then submit your M-Pesa transaction code. We will verify it manually.':'Your order is saved. KSh '+Number(data.amount).toLocaleString('en-KE')+' is due. Contact the business to confirm Pochi payment details.';
     paymentForm.hidden=!data.paymentNumber||data.paymentCodeSubmitted;
     paymentPanel.hidden=false;
     if(data.paymentCodeSubmitted)message.textContent='Your M-Pesa code has been submitted and is awaiting manual payment verification.';
