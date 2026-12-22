@@ -95,7 +95,7 @@ app.get('/api/track', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardH
  const order = result.rows[0];
  if (!order) return res.status(404).json({error:'We could not find an order matching those details. Check the order number and email.'});
  res.set('Cache-Control','no-store');
- res.json({orderNumber:Number(order.id),platform:order.platform,service:order.service,goal:order.request_details,amount:Number(order.amount||0),status:order.status,createdAt:order.created_at,quoted:Boolean(Number(order.amount)>0),paymentVerified:Boolean(order.payment_verified)});
+ res.json({orderNumber:Number(order.id),platform:order.platform,service:order.service,goal:order.request_details,amount:Number(order.amount||0),status:order.status,createdAt:order.created_at,quoted:Boolean(Number(order.amount)>0),paymentVerified:Boolean(order.payment_verified),paymentNumber:order.status==='Awaiting payment'?String(process.env.POCHI_PAYMENT_NUMBER||'').trim()||null:null});
 }));
 
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
@@ -171,6 +171,18 @@ app.patch('/api/admin/orders/:id',requireAdmin,asyncRoute(async (req,res) => {
  await query('UPDATE orders SET status=$1,amount=$2 WHERE id=$3',[status,finalAmount,id]);
  await query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[id,'order_updated','Status: '+status+'; quote: KSh '+finalAmount]);
  res.json({ok:true});
+}));
+app.post('/api/orders/:id/payment-code',rateLimit({windowMs:15*60*1000,limit:5,standardHeaders:'draft-7',legacyHeaders:false}),asyncRoute(async(req,res)=>{
+ const id=Number(req.params.id),email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'',code=typeof req.body?.paymentCode==='string'?req.body.paymentCode.trim().toUpperCase():'';
+ if(!Number.isSafeInteger(id)||id<1||!/^\\S+@\\S+\\.\\S+$/.test(email)||!/^[A-Z0-9]{6,30}$/.test(code))return res.status(400).json({error:'Enter your checkout email and a valid M-Pesa transaction code.'});
+ const orderResult=await query('SELECT id,status,amount FROM orders WHERE id=$1 AND email=$2',[id,email]);
+ const order=orderResult.rows[0];
+ if(!order)return res.status(404).json({error:'We could not find an order matching those details.'});
+ if(order.status!=='Awaiting payment'||Number(order.amount)<1)return res.status(409).json({error:'Your order is not currently awaiting payment.'});
+ const duplicate=await query('SELECT id FROM orders WHERE UPPER(payment_code)=$1 AND id<>$2 LIMIT 1',[code,id]);
+ if(duplicate.rowCount)return res.status(409).json({error:'This M-Pesa transaction code has already been submitted.'});
+ await query("UPDATE orders SET payment_code=$1 WHERE id=$2",[code,id]);
+ res.json({ok:true,message:'Payment code submitted. We will verify the transaction manually.'});
 }));
 app.post('/api/admin/orders/:id/verify-payment',requireAdmin,asyncRoute(async (req,res) => {
  const id=Number(req.params.id);
