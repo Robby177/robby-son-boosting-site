@@ -74,8 +74,8 @@ function validPublicUrl(value) {
 
 app.post('/api/preorders', asyncRoute(async (req,res) => {
  const {name,email,phone,platform,service,profile} = req.body || {};
- const cleanPhone = typeof phone === 'string' ? phone.trim().replace(/[\\s()-]/g,'') : '';
- const phoneDigits = cleanPhone.replace(/^\\+?254/, '0');
+ const cleanPhone = typeof phone === 'string' ? phone.trim().replace(/[\s()-]/g,'') : '';
+ const phoneDigits = cleanPhone.replace(/^\+?254/, '0');
  if (![name,email,phone,platform,service,profile].every(v => typeof v === 'string' && v.trim()) ||
      !/^0[17][0-9]{8}$/.test(phoneDigits) ||
      !/^\S+@\S+\.\S+$/.test(email.trim()) || !services[platform]?.includes(service) ||
