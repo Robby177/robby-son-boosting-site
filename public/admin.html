@@ -55,13 +55,17 @@
     .customer{padding:14px;background:#111a31;border:1px solid #ffffff16;border-radius:11px;min-width:0}
     .customer strong{display:block;overflow-wrap:anywhere}.customer small{display:block;color:#9da8c2;margin:4px 0 10px;overflow-wrap:anywhere}.customer-meta{display:flex;gap:14px;flex-wrap:wrap;color:#c8d1e3;font-size:10px}
     .notice{padding:12px 14px;background:#24304a;border:1px solid #b8f36b55;border-radius:10px;color:#dce7d0;font-size:11px;line-height:1.6;margin:14px 0}
+    .install-admin-button{display:inline-flex!important;align-items:center;justify-content:center;gap:9px;min-height:48px!important;padding:0 20px!important;background:#b8f36b!important;color:#10152a!important;border:2px solid #e0ffad!important;border-radius:12px!important;font-weight:900!important;font-size:14px!important;letter-spacing:.5px;box-shadow:0 5px 18px #b8f36b55,0 0 0 3px #b8f36b20;white-space:nowrap}
+    .install-admin-button:focus-visible{outline:3px solid #fff;outline-offset:3px}
+    .install-admin-button:active{transform:translateY(1px)}
+    @media(max-width:600px){.top{height:auto;min-height:76px;gap:10px;flex-wrap:wrap;padding-top:12px;padding-bottom:12px}.install-admin-button{min-height:46px!important;padding:0 14px!important;font-size:13px!important}.top>div{margin-left:auto}}
     @media(max-width:760px){.admin{margin-top:24px;padding:0 14px}.admin-panel{padding:15px}.admin-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.stat{padding:13px}.stat strong{font-size:22px}.toolbar{display:block}.toolbar input{max-width:none;margin:0 0 10px}.customers{grid-template-columns:1fr}.top{padding:0 14px}}
   </style>
 </head>
 <body>
   <header class="top">
     <a class="brand" href="/"><span class="brandmark">R</span><span>ROBBY SON<small>ADMIN PORTAL</small></span></a>
-    <div style="display:flex;gap:8px;align-items:center"><button class="button ghost" id="install-admin-app" type="button">Install app</button><a class="navcta" href="/">← Back to site</a></div>
+    <div style="display:flex;gap:8px;align-items:center"><button class="button install-admin-button" id="install-admin-app" type="button"><span aria-hidden="true">⬇</span> INSTALL ADMIN APP</button><a class="navcta" href="/">← Back to site</a></div>
   </header>
   <main class="admin">
     <div class="eyebrow">PRIVATE MANAGEMENT</div>
