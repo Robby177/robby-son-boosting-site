@@ -180,7 +180,7 @@ app.get('/api/admin/customers',requireAdmin,asyncRoute(async (_req,res) => {
  res.json(result.rows);
 }));
 app.patch('/api/admin/orders/:id',requireAdmin,asyncRoute(async (req,res) => {
- const allowed=['Awaiting review','Awaiting payment','Payment received','In progress','Completed','Rejected'];
+ const allowed=['Awaiting review','Awaiting payment','Awaiting approval','Pending payment','Payment received','In progress','Completed','Rejected'];
  const id=Number(req.params.id),status=req.body?.status,amount=req.body?.amount;
  if (!Number.isSafeInteger(id) || id<1) return res.status(400).json({error:'Invalid order ID.'});
  if (!allowed.includes(status)) return res.status(400).json({error:'Invalid status.'});
