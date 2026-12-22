@@ -2,7 +2,7 @@
  'use strict';
  const form=document.querySelector('#prepay-form');
  if(!form)return;
- const platform=form.elements.platform,service=form.elements.service,message=document.querySelector('#form-message'),quantity=form.elements.quantity,topPrice=document.querySelector('#top-price'),orderTotal=document.querySelector('#order-total');
+ const platform=form.elements.platform,service=form.elements.service,message=document.querySelector('#form-message'),quantity=form.elements.quantity,topPrice=document.querySelector('#top-price-select'),orderTotal=document.querySelector('#order-total');
  const choices={TikTok:['Likes','Followers','Views'],Instagram:['Likes','Followers','Views'],Facebook:['Likes','Followers','Views']};
  function showMessage(text,error=false){message.textContent=text;message.classList.toggle('error',error);}
  function updateServices(){
@@ -11,8 +11,10 @@
   (choices[platform.value]||[]).forEach(item=>{const option=document.createElement('option');option.value=item;option.textContent=item;service.append(option);});
  }
  platform.addEventListener('change',updateServices);
- function updatePrice(){const units=Math.max(1,Math.min(200000,Math.floor(Number(quantity.value)||1)));const total=units*50;if(topPrice)topPrice.textContent=total.toLocaleString('en-KE');if(orderTotal)orderTotal.textContent=total.toLocaleString('en-KE');}
- quantity.addEventListener('input',updatePrice);quantity.addEventListener('change',updatePrice);updatePrice();
+ function updatePrice(syncTop=true){const units=Math.max(1,Math.min(200000,Math.floor(Number(quantity.value)||1)));const total=units*50;if(topPrice&&syncTop){const option=[...topPrice.options].find(item=>Number(item.value)===total);topPrice.value=option?String(total):'';}if(orderTotal)orderTotal.textContent=total.toLocaleString('en-KE');}
+ quantity.addEventListener('input',()=>updatePrice());quantity.addEventListener('change',()=>updatePrice());
+ if(topPrice){topPrice.addEventListener('change',()=>{const amount=Number(topPrice.value);if(!Number.isSafeInteger(amount)||amount<50||amount%50!==0)return;quantity.value=String(amount/50);updatePrice(false);document.querySelector('#order').scrollIntoView({behavior:'smooth',block:'start'});setTimeout(()=>platform.focus({preventScroll:true}),450);});}
+ updatePrice();
  const year=document.querySelector('#year');if(year)year.textContent=new Date().getFullYear();
  form.addEventListener('submit',async event=>{
   event.preventDefault();if(!form.reportValidity())return;
