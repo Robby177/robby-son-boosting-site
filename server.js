@@ -82,7 +82,7 @@ app.post('/api/orders', (req,res) => {
 app.get('/api/track', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false }), (req,res) => {
  const orderId = Number(req.query.order);
  const email = typeof req.query.email === 'string' ? req.query.email.trim().toLowerCase() : '';
- if (!Number.isSafeInteger(orderId) || orderId < 1 || !/^\\S+@\\S+\\.\\S+$/.test(email)) {
+ if (!Number.isSafeInteger(orderId) || orderId < 1 || !/^\S+@\S+\.\S+$/.test(email)) {
    return res.status(400).json({error:'Enter a valid order number and checkout email.'});
  }
  const order = db.prepare('SELECT id,email,platform,service,quantity,amount,status,created_at FROM orders WHERE id=? AND email=?').get(orderId,email);
