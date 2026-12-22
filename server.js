@@ -37,7 +37,7 @@ app.get('/api/config', (_req,res) => res.json({ configured: Boolean(process.env.
 app.post('/api/orders', (req,res) => {
  const {name,email,platform,service,profile,quantity,paymentCode=''} = req.body || {};
  if (![name,email,platform,service,profile].every(v => typeof v === 'string' && v.trim()) ||
-     !/^\S+@\S+\.\S+$/.test(email) || !services[platform]?.includes(service) ||
+     typeof paymentCode !== 'string' || !/^\S+@\S+\.\S+$/.test(email) || !services[platform]?.includes(service) ||
      !Number.isInteger(quantity) || quantity < 100 || quantity > 100000 ||
      name.length > 80 || email.length > 120 || profile.length > 300 || paymentCode.length > 30) {
    return res.status(400).json({error:'Please check your details. Minimum quantity is 100.'});
@@ -48,32 +48,48 @@ app.post('/api/orders', (req,res) => {
  res.status(201).json({ok:true,orderId:result.lastInsertRowid,amount,status:'Pending payment review'});
 });
 
-function adminValid(req) {
- const secret = process.env.ADMIN_PASSWORD;
- const key = process.env.ADMIN_SESSION_SECRET;
- if (!secret || !key) return false;
- const token = req.get('x-admin-token') || '';
- const expected = crypto.createHmac('sha256', key).update(secret).digest('hex');
- return token.length === expected.length && crypto.timingSafeEqual(Buffer.from(token),Buffer.from(expected));
+const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
+function sessionSignature(secret, key, issuedAt) {
+ return crypto.createHmac('sha256', key).update(secret + ':' + issuedAt).digest('hex');
 }
-app.post('/api/admin/login', rateLimit({windowMs:15*60*1000,limit:5}), (req,res) => {
+function adminValid(req) {
+ const password = process.env.ADMIN_PASSWORD;
+ const key = process.env.ADMIN_SESSION_SECRET;
+ if (!password || !key) return false;
+ const token = req.get('x-admin-token') || '';
+ const parts = token.split('.');
+ if (parts.length !== 2 || !/^\d{13}$/.test(parts[0]) || !/^[a-f0-9]{64}$/.test(parts[1])) return false;
+ const issuedAt = Number(parts[0]);
+ const age = Date.now() - issuedAt;
+ if (!Number.isFinite(age) || age < 0 || age > SESSION_TTL_MS) return false;
+ const expected = sessionSignature(password, key, parts[0]);
+ const actualBuffer = Buffer.from(parts[1], 'hex');
+ const expectedBuffer = Buffer.from(expected, 'hex');
+ return actualBuffer.length === expectedBuffer.length && crypto.timingSafeEqual(actualBuffer, expectedBuffer);
+}
+const adminApiLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 120, standardHeaders: 'draft-7', legacyHeaders: false });
+app.use('/api/admin', adminApiLimiter);
+app.post('/api/admin/login', rateLimit({windowMs:15*60*1000,limit:5,standardHeaders:'draft-7',legacyHeaders:false}), (req,res) => {
  const password = String(req.body?.password || '');
  const secret = process.env.ADMIN_PASSWORD;
  const key = process.env.ADMIN_SESSION_SECRET;
  if (!secret || !key) return res.status(503).json({error:'Admin access is not configured yet.'});
  const a=Buffer.from(password), b=Buffer.from(secret);
  if (a.length !== b.length || !crypto.timingSafeEqual(a,b)) return res.status(401).json({error:'Incorrect password.'});
- res.json({token:crypto.createHmac('sha256',key).update(secret).digest('hex')});
+ const issuedAt = String(Date.now());
+ res.json({token:issuedAt + '.' + sessionSignature(secret,key,issuedAt),expiresIn:SESSION_TTL_MS});
 });
 app.get('/api/admin/orders',(req,res) => {
- if (!adminValid(req)) return res.status(401).json({error:'Unauthorized'});
+ if (!adminValid(req)) return res.status(401).json({error:'Unauthorized or session expired. Please sign in again.'});
  res.json(db.prepare('SELECT * FROM orders ORDER BY id DESC LIMIT 200').all());
 });
 app.patch('/api/admin/orders/:id',(req,res) => {
- if (!adminValid(req)) return res.status(401).json({error:'Unauthorized'});
- const allowed=['Payment received','In progress','Completed','Rejected'];
+ if (!adminValid(req)) return res.status(401).json({error:'Unauthorized or session expired. Please sign in again.'});
+ const allowed=['Pending payment','Payment received','In progress','Completed','Rejected'];
+ const id = Number(req.params.id);
+ if (!Number.isSafeInteger(id) || id < 1) return res.status(400).json({error:'Invalid order ID.'});
  if (!allowed.includes(req.body?.status)) return res.status(400).json({error:'Invalid status'});
- const result=db.prepare('UPDATE orders SET status=? WHERE id=?').run(req.body.status,Number(req.params.id));
+ const result=db.prepare('UPDATE orders SET status=? WHERE id=?').run(req.body.status,id);
  if (!result.changes) return res.status(404).json({error:'Order not found'});
  res.json({ok:true});
 });
