@@ -88,6 +88,7 @@
       <div class="tabs">
         <button class="tab" type="button" data-tab="orders" aria-pressed="true">Orders</button>
         <button class="tab" type="button" data-tab="customers" aria-pressed="false">Customers</button>
+        <button class="tab" type="button" data-tab="settings" aria-pressed="false">Settings</button>
       </div>
       <section id="orders-view">
         <div class="toolbar">
@@ -107,6 +108,27 @@
         <div class="toolbar"><input id="customer-search" type="search" placeholder="Search customers by name or email" aria-label="Search customers"><span class="order-count" id="customer-count">0 customers</span></div>
         <div class="customers" id="customers"></div>
         <div class="empty" id="customer-empty" hidden><strong>No customers found</strong>Try another search.</div>
+      </section>
+      <section id="settings-view" hidden>
+        <div class="admin-panel" style="margin-top:12px">
+          <h2 style="font:600 20px 'Space Grotesk';margin:0 0 8px">Share your website</h2>
+          <p class="muted">Copy these links and send them to customers. Your private admin link is not included.</p>
+          <label for="customer-site-link">Main customer website
+            <input id="customer-site-link" type="url" readonly value="https://robby-son-boosting-site.onrender.com/">
+          </label>
+          <div class="admin-actions" style="margin:-8px 0 18px">
+            <button class="button primary" type="button" data-copy-link="customer-site-link">Copy website link</button>
+            <a class="button ghost" href="/" target="_blank" rel="noopener noreferrer">Open website</a>
+          </div>
+          <label for="customer-track-link">Order tracking page
+            <input id="customer-track-link" type="url" readonly value="https://robby-son-boosting-site.onrender.com/track.html">
+          </label>
+          <div class="admin-actions" style="margin:-8px 0 8px">
+            <button class="button primary" type="button" data-copy-link="customer-track-link">Copy tracking link</button>
+            <a class="button ghost" href="/track.html" target="_blank" rel="noopener noreferrer">Open tracking</a>
+          </div>
+          <p class="admin-message" id="links-message" role="status" aria-live="polite"></p>
+        </div>
       </section>
       <p class="admin-message" id="admin-msg" role="status" aria-live="polite"></p>
     </section>
