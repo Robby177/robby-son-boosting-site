@@ -78,6 +78,19 @@ app.post('/api/orders', (req,res) => {
  res.status(201).json({ok:true,orderId:result.lastInsertRowid,amount,status:'Payment submitted — awaiting manual verification'});
 });
 
+// Public order tracking requires both the order number and the checkout email.
+app.get('/api/track', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false }), (req,res) => {
+ const orderId = Number(req.query.order);
+ const email = typeof req.query.email === 'string' ? req.query.email.trim().toLowerCase() : '';
+ if (!Number.isSafeInteger(orderId) || orderId < 1 || !/^\\S+@\\S+\\.\\S+$/.test(email)) {
+   return res.status(400).json({error:'Enter a valid order number and checkout email.'});
+ }
+ const order = db.prepare('SELECT id,email,platform,service,quantity,amount,status,created_at FROM orders WHERE id=? AND email=?').get(orderId,email);
+ if (!order) return res.status(404).json({error:'We could not find an order matching those details. Check the order number and email.'});
+ res.set('Cache-Control','no-store');
+ res.json({orderNumber:order.id,platform:order.platform,service:order.service,quantity:order.quantity,amount:order.amount,status:order.status,createdAt:order.created_at});
+});
+
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
 function sessionSignature(password, key, issuedAt) {
  return crypto.createHmac('sha256', key).update(password + ':' + issuedAt).digest('hex');
