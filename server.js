@@ -75,20 +75,22 @@ function validPublicUrl(value) {
 
 app.post('/api/preorders', asyncRoute(async (req,res) => {
  const {name,email,phone,platform,service,profile} = req.body || {};
+ const quantity=Number(req.body?.quantity);
+ const amount=quantity*50;
  const cleanPhone = typeof phone === 'string' ? phone.trim().replace(/[\s()-]/g,'') : '';
  const phoneDigits = cleanPhone.replace(/^\+?254/, '0');
  if (![name,email,phone,platform,service,profile].every(v => typeof v === 'string' && v.trim()) ||
      !/^0[17][0-9]{8}$/.test(phoneDigits) ||
-     !/^\S+@\S+\.\S+$/.test(email.trim()) || !services[platform]?.includes(service) ||
+     !/^\S+@\S+\.\S+$/.test(email.trim()) || !services[platform]?.includes(service) || !Number.isSafeInteger(quantity) || quantity<1 || quantity>200000 || !Number.isSafeInteger(amount) || amount>10000000 ||
      name.trim().length > 80 || email.trim().length > 120 || profile.trim().length > 300 || !validPublicUrl(profile.trim())) {
   return res.status(400).json({error:'Please enter your name, valid email, Kenyan mobile number, platform, service and public profile/page link.'});
  }
  const cleanEmail=email.trim().toLowerCase();
  const result=await query(
-  "INSERT INTO orders (name,email,phone,platform,service,profile,quantity,amount,payment_code,status,suspicious,suspicious_reason,request_details,details_complete) VALUES ($1,$2,$3,$4,$5,$6,0,50,'','Awaiting payment',0,'','',TRUE) RETURNING id",
-  [name.trim(),cleanEmail,phoneDigits,platform,service,profile.trim()]
+  "INSERT INTO orders (name,email,phone,platform,service,profile,quantity,amount,payment_code,status,suspicious,suspicious_reason,request_details,details_complete) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'','Awaiting payment',0,'','',TRUE) RETURNING id",
+  [name.trim(),cleanEmail,phoneDigits,platform,service,profile.trim(),quantity,amount]
  );
- res.status(201).json({ok:true,orderId:Number(result.rows[0].id),amount:50,status:'Awaiting payment'});
+ res.status(201).json({ok:true,orderId:Number(result.rows[0].id),quantity,amount,status:'Awaiting payment'});
 }));
 
 app.post('/api/orders', asyncRoute(async (req,res) => {
