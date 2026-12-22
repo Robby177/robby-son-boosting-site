@@ -25,4 +25,29 @@
   finally{button.disabled=false;button.textContent='Continue to KSh 50 payment ↗';}
  });
  updateServices();
+
+ const installButton=document.querySelector('#install-app');
+ let installPrompt=null;
+ window.addEventListener('beforeinstallprompt',event=>{
+  event.preventDefault();
+  installPrompt=event;
+  if(installButton)installButton.textContent='Install app';
+ });
+ if(installButton){
+  installButton.addEventListener('click',async()=>{
+   if(installPrompt){
+    installPrompt.prompt();
+    await installPrompt.userChoice;
+    installPrompt=null;
+   }else{
+    showMessage('To add this app: open Chrome menu ⋮, then choose “Install app” or “Add to Home screen”.');
+   }
+  });
+ }
+ window.addEventListener('appinstalled',()=>{
+  if(installButton)installButton.textContent='App installed';
+ });
+ if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
+ }
 })();
