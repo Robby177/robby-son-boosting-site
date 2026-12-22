@@ -70,7 +70,7 @@ function validPublicUrl(value) {
 app.post('/api/orders', asyncRoute(async (req,res) => {
  const {name,email,platform,service,profile,goal} = req.body || {};
  if (![name,email,platform,service,profile,goal].every(v => typeof v === 'string' && v.trim()) ||
-     !/^\\S+@\\S+\\.\\S+$/.test(email.trim()) || !services[platform]?.includes(service) ||
+     !/^\S+@\S+\.\S+$/.test(email.trim()) || !services[platform]?.includes(service) ||
      name.trim().length > 80 || email.trim().length > 120 || profile.trim().length > 300 || goal.trim().length > 1000 ||
      !validPublicUrl(profile.trim())) {
   return res.status(400).json({error:'Please check your name, email, platform, service, growth goal and public profile link.'});
@@ -174,7 +174,7 @@ app.patch('/api/admin/orders/:id',requireAdmin,asyncRoute(async (req,res) => {
 }));
 app.post('/api/orders/:id/payment-code',rateLimit({windowMs:15*60*1000,limit:5,standardHeaders:'draft-7',legacyHeaders:false}),asyncRoute(async(req,res)=>{
  const id=Number(req.params.id),email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'',code=typeof req.body?.paymentCode==='string'?req.body.paymentCode.trim().toUpperCase():'';
- if(!Number.isSafeInteger(id)||id<1||!/^\\S+@\\S+\\.\\S+$/.test(email)||!/^[A-Z0-9]{6,30}$/.test(code))return res.status(400).json({error:'Enter your checkout email and a valid M-Pesa transaction code.'});
+ if(!Number.isSafeInteger(id)||id<1||!/^\S+@\S+\.\S+$/.test(email)||!/^[A-Z0-9]{6,30}$/.test(code))return res.status(400).json({error:'Enter your checkout email and a valid M-Pesa transaction code.'});
  const orderResult=await query('SELECT id,status,amount FROM orders WHERE id=$1 AND email=$2',[id,email]);
  const order=orderResult.rows[0];
  if(!order)return res.status(404).json({error:'We could not find an order matching those details.'});
