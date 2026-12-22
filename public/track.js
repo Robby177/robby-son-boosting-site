@@ -28,8 +28,8 @@
    if(!(data.status==='Awaiting payment'&&data.paymentCodeSubmitted)){
     if(data.status==='Awaiting approval')message.textContent='Your payment code has been submitted. Your order is awaiting admin payment verification and approval.';
     else if(data.status==='Payment received')message.textContent='Payment verified and order approved. Your order is ready for processing.';
-    else if(data.status==='In progress')message.textContent='Your genuine promotion is in progress. We will mark the order complete only after the agreed work is delivered.';
-    else if(data.status==='Completed')message.textContent='Your order has been marked completed by the service team.';
+    else if(data.status==='In progress')message.textContent='Your organic promotion is in progress. We will update you on the work carried out and mark the order complete only after that work is delivered.';
+    else if(data.status==='Completed')message.textContent='Your organic promotion work has been marked completed by the service team.';
     else if(data.status==='Rejected')message.textContent='This order was not accepted. Please contact the business for the next steps.';
     else if(data.status==='Awaiting review')message.textContent='Your order is awaiting review.';
     else message.textContent='Your order details are saved. Complete payment to finish checkout.';
