@@ -33,7 +33,7 @@ const services = {
  'Instagram': ['Followers','Reel views','Likes'],
  'Facebook': ['Page followers','Post reach','Post engagement']
 };
-app.get('/api/config', (_req,res) => res.json({ paymentNumber: process.env.POCHI_PAYMENT_NUMBER || '', paymentName: process.env.POCHI_ACCOUNT_NAME || 'Pochi la Biashara', configured: Boolean(process.env.POCHI_PAYMENT_NUMBER) }));
+app.get('/api/config', (_req,res) => res.json({ configured: Boolean(process.env.POCHI_PAYMENT_NUMBER) }));
 app.post('/api/orders', (req,res) => {
  const {name,email,platform,service,profile,quantity,paymentCode=''} = req.body || {};
  if (![name,email,platform,service,profile].every(v => typeof v === 'string' && v.trim()) ||
