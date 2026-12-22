@@ -65,10 +65,17 @@ app.post('/api/orders', (req,res) => {
  }
  const cleanEmail = email.trim().toLowerCase();
  const cleanProfile = profile.trim();
- const cleanCode = paymentCode.trim();
+ const cleanCode = paymentCode.trim().toUpperCase();
+ let profileUrl;
+ try { profileUrl = new URL(cleanProfile); } catch (_) {
+   return res.status(400).json({error:'Enter a valid public profile or post URL beginning with https:// or http://.'});
+ }
+ if (!['https:','http:'].includes(profileUrl.protocol) || !profileUrl.hostname || profileUrl.username || profileUrl.password) {
+   return res.status(400).json({error:'Enter a valid public profile or post URL beginning with https:// or http://.'});
+ }
  const amount = Math.ceil(quantity / 100) * 50;
  const duplicate = db.prepare("SELECT id FROM orders WHERE email=? AND profile=? AND created_at >= datetime('now','-1 day') LIMIT 1").get(cleanEmail,cleanProfile);
- const repeatedCode = cleanCode ? db.prepare('SELECT id FROM orders WHERE payment_code=? LIMIT 1').get(cleanCode) : null;
+ const repeatedCode = cleanCode ? db.prepare('SELECT id FROM orders WHERE UPPER(payment_code)=? LIMIT 1').get(cleanCode) : null;
  const reasons = [];
  if (quantity >= 50000) reasons.push('High quantity requires manual review');
  if (duplicate) reasons.push('Similar order from this email and profile within 24 hours');
@@ -166,7 +173,7 @@ app.post('/api/admin/orders/:id/verify-payment',requireAdmin,(req,res) => {
  const order=db.prepare('SELECT id,payment_code FROM orders WHERE id=?').get(id);
  if (!order) return res.status(404).json({error:'Order not found.'});
  if (!order.payment_code) return res.status(409).json({error:'This order has no M-Pesa transaction code. Confirm payment directly before verifying.'});
- const duplicateCode = db.prepare('SELECT id FROM orders WHERE payment_code=? AND id<>? LIMIT 1').get(order.payment_code,id);
+ const duplicateCode = db.prepare('SELECT id FROM orders WHERE UPPER(payment_code)=UPPER(?) AND id<>? LIMIT 1').get(order.payment_code,id);
  if (duplicateCode) return res.status(409).json({error:'This M-Pesa transaction code is also attached to another order. Review both orders and confirm the correct payment before proceeding.'});
  db.prepare("UPDATE orders SET payment_verified=1,payment_verified_at=CURRENT_TIMESTAMP,status='Payment received' WHERE id=?").run(id);
  db.prepare('INSERT INTO admin_audit (order_id,action,details) VALUES (?,?,?)').run(id,'payment_verified','Admin manually verified the M-Pesa transaction.');
