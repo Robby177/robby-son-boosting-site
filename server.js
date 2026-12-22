@@ -50,7 +50,11 @@ const services = {
  'Instagram': ['Followers','Reel views','Likes'],
  'Facebook': ['Page followers','Post reach','Post engagement']
 };
-app.get('/api/config', (_req,res) => res.json({ configured: Boolean(process.env.POCHI_PAYMENT_NUMBER) }));
+app.get('/api/config', (_req,res) => {
+ const paymentNumber = String(process.env.POCHI_PAYMENT_NUMBER || '').trim();
+ res.set('Cache-Control','no-store');
+ res.json({ configured: Boolean(paymentNumber), paymentNumber: paymentNumber || null, pricePer100: 50, currency: 'KSh' });
+});
 app.post('/api/orders', (req,res) => {
  const {name,email,platform,service,profile,quantity,paymentCode=''} = req.body || {};
  if (![name,email,platform,service,profile].every(v => typeof v === 'string' && v.trim()) ||
@@ -71,7 +75,7 @@ app.post('/api/orders', (req,res) => {
  if (repeatedCode) reasons.push('M-Pesa transaction code has already been used');
  const result = db.prepare('INSERT INTO orders (name,email,platform,service,profile,quantity,amount,payment_code,suspicious,suspicious_reason) VALUES (?,?,?,?,?,?,?,?,?,?)')
    .run(name.trim(),cleanEmail,platform,service,cleanProfile,quantity,amount,cleanCode,reasons.length ? 1 : 0,reasons.join('; '));
- res.status(201).json({ok:true,orderId:result.lastInsertRowid,amount,status:'Pending payment review'});
+ res.status(201).json({ok:true,orderId:result.lastInsertRowid,amount,status:'Payment submitted — awaiting manual verification'});
 });
 
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
