@@ -12,7 +12,7 @@
   const adminMsg = $('#admin-msg');
   const ordersBody = $('#orders');
   const emptyState = $('#empty-state');
-  const statusOptions = ['Pending payment', 'Payment received', 'In progress', 'Completed', 'Rejected'];
+  const statusOptions = ['Awaiting review', 'Awaiting payment', 'Payment received', 'In progress', 'Completed', 'Rejected'];
 
   function say(element, text, error = false) {
     element.textContent = text;
@@ -53,7 +53,7 @@
     say(loginMsg, 'Your session expired. Please sign in again.', true);
   }
   function statusClass(status) {
-    return ({'Payment received':'paid','In progress':'progress','Completed':'done','Rejected':'rejected'})[status] || 'pending';
+    return ({'Awaiting payment':'pending','Payment received':'paid','In progress':'progress','Completed':'done','Rejected':'rejected'})[status] || 'pending';
   }
   function cell(value) {
     const td = document.createElement('td');
@@ -110,8 +110,11 @@
       } catch (_) {}
       profileCell.append(profileLink);
       row.append(profileCell);
-      row.append(cell(Number(order.quantity || 0).toLocaleString()));
-      row.append(cell(money(order.amount)));
+      row.append(cell(order.request_details || '—'));
+      const quoteCell=document.createElement('td');
+      const quoteInput=document.createElement('input');
+      quoteInput.type='number';quoteInput.min='0';quoteInput.max='10000000';quoteInput.step='1';quoteInput.value=Number(order.amount||0);quoteInput.setAttribute('aria-label','Quote amount in KSh for order '+order.id);quoteInput.style.cssText='width:110px;min-width:110px;margin:0;padding:7px';
+      quoteCell.append(quoteInput);row.append(quoteCell);
       row.append(cell(order.payment_code));
       const reviewCell = document.createElement('td');
       if (Number(order.suspicious) === 1) {
@@ -175,9 +178,9 @@
           await api('/api/admin/orders/' + encodeURIComponent(order.id),{
             method:'PATCH',
             headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({status:select.value})
+            body:JSON.stringify({status:select.value,amount:Number(quoteInput.value)})
           });
-          say(adminMsg,'Order #' + order.id + ' status updated.');
+          say(adminMsg,'Order #' + order.id + ' quote/status saved.');
           await refreshData(false);
         } catch (error) {
           say(adminMsg,error.message,true);
