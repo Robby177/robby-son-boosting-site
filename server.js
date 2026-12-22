@@ -181,9 +181,12 @@ app.patch('/api/admin/orders/:id',requireAdmin,asyncRoute(async (req,res) => {
  if (!Number.isSafeInteger(id) || id<1) return res.status(400).json({error:'Invalid order ID.'});
  if (!allowed.includes(status)) return res.status(400).json({error:'Invalid status.'});
  if (amount !== undefined && (!Number.isInteger(amount) || amount<0 || amount>10000000)) return res.status(400).json({error:'Quote must be a whole KSh amount between 0 and 10,000,000.'});
- const result=await query('SELECT id,payment_verified,amount,details_complete FROM orders WHERE id=$1',[id]);
+ const result=await query('SELECT id,status,payment_verified,amount,details_complete FROM orders WHERE id=$1',[id]);
  const order=result.rows[0];
  if (!order) return res.status(404).json({error:'Order not found.'});
+ if (status==='In progress' && !['Payment received','In progress'].includes(order.status)) return res.status(409).json({error:'An order can only move to In progress after payment has been verified.'});
+ if (status==='Completed' && !['In progress','Completed'].includes(order.status)) return res.status(409).json({error:'Start the genuine promotion first. An order can only be marked Completed after it has been In progress.'});
+ if (status==='Awaiting payment' && order.payment_verified) return res.status(409).json({error:'This order has already been paid and verified; it cannot be moved back to Awaiting payment.'});
  const finalAmount=amount===undefined?Number(order.amount||0):amount;
  if (['Awaiting payment','Payment received','In progress','Completed'].includes(status) && finalAmount<1) return res.status(409).json({error:'Enter and save a quote amount before requesting payment or progressing this order.'});
  if (['Payment received','In progress','Completed'].includes(status) && !order.payment_verified) return res.status(409).json({error:'Verify the customer payment first.'});
