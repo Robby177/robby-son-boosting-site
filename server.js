@@ -7,6 +7,8 @@ const path = require('path');
 const fs = require('fs');
 
 const app = express();
+// Render runs behind a trusted reverse proxy; use its client IP for rate limiting.
+app.set('trust proxy', 1);
 const port = Number(process.env.PORT || 3000);
 const dataDir = process.env.DATA_DIR || (process.env.NODE_ENV === 'production' ? '/tmp/robby-son-data' : path.join(__dirname, 'data'));
 fs.mkdirSync(dataDir, { recursive: true });
