@@ -96,6 +96,20 @@
       customer.append(name,email);
       row.append(customer);
       row.append(cell(order.platform + ' / ' + order.service));
+      const profileCell = document.createElement('td');
+      const profileLink = document.createElement('a');
+      profileLink.textContent = order.profile || '—';
+      profileLink.style.cssText = 'display:inline-block;max-width:180px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;color:#b8f36b';
+      try {
+        const profileUrl = new URL(order.profile);
+        if (profileUrl.protocol === 'https:' || profileUrl.protocol === 'http:') {
+          profileLink.href = profileUrl.href;
+          profileLink.target = '_blank';
+          profileLink.rel = 'noopener noreferrer';
+        }
+      } catch (_) {}
+      profileCell.append(profileLink);
+      row.append(profileCell);
       row.append(cell(Number(order.quantity || 0).toLocaleString()));
       row.append(cell(money(order.amount)));
       row.append(cell(order.payment_code));
