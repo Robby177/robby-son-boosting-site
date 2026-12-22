@@ -26,7 +26,8 @@
    }
    result.hidden=false;
    if(!(data.status==='Awaiting payment'&&data.paymentCodeSubmitted)){
-    if(data.status==='Payment received')message.textContent='Payment verified. Your order is ready for review before genuine promotion begins.';
+    if(data.status==='Awaiting approval')message.textContent='Your payment code has been submitted. Your order is awaiting admin payment verification and approval.';
+    else if(data.status==='Payment received')message.textContent='Payment verified and order approved. Your order is ready for processing.';
     else if(data.status==='In progress')message.textContent='Your genuine promotion is in progress. We will mark the order complete only after the agreed work is delivered.';
     else if(data.status==='Completed')message.textContent='Your order has been marked completed by the service team.';
     else if(data.status==='Rejected')message.textContent='This order was not accepted. Please contact the business for the next steps.';
@@ -43,7 +44,7 @@
    const response=await fetch('/api/orders/'+encodeURIComponent(currentOrder.order)+'/payment-code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:currentOrder.email,paymentCode:$('payment-code').value.trim()})});
    const data=await response.json();if(!response.ok)throw new Error(data.error||'Unable to submit payment code.');
    await loadOrder(currentOrder.order,currentOrder.email);
-   message.textContent=data.message||'Payment code submitted and awaiting manual verification.';
+   message.textContent=data.message||'Payment code submitted. Your order is awaiting admin approval.';
   }catch(error){message.textContent=error.message;message.classList.add('error');}
   finally{submit.disabled=false;submit.textContent='Submit payment code';}
  });
