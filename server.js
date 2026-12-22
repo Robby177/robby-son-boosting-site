@@ -208,7 +208,7 @@ app.post('/api/orders/:id/details',rateLimit({windowMs:15*60*1000,limit:5,standa
  const id=Number(req.params.id),email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'';
  const profile=typeof req.body?.profile==='string'?req.body.profile.trim():'';
  const goal=typeof req.body?.goal==='string'?req.body.goal.trim():'';
- if(!Number.isSafeInteger(id)||id<1||!/^\\S+@\\S+\\.\\S+$/.test(email)||!profile||profile.length>300||!validPublicUrl(profile)||!goal||goal.length>1000)
+ if(!Number.isSafeInteger(id)||id<1||!/^\S+@\S+\.\S+$/.test(email)||!profile||profile.length>300||!validPublicUrl(profile)||!goal||goal.length>1000)
   return res.status(400).json({error:'Enter a valid public profile/page link and order details.'});
  const found=await query('SELECT id,status,payment_verified,details_complete FROM orders WHERE id=$1 AND email=$2',[id,email]);
  const order=found.rows[0];
