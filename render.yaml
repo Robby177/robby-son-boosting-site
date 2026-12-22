@@ -9,8 +9,6 @@ services:
     envVars:
       - key: NODE_ENV
         value: production
-      - key: DATA_DIR
-        value: /tmp/robby-son-data
       - key: POCHI_PAYMENT_NUMBER
         sync: false
       - key: POCHI_ACCOUNT_NAME
@@ -18,4 +16,5 @@ services:
       - key: ADMIN_PASSWORD
         sync: false
       - key: ADMIN_SESSION_SECRET
-        generateValue: true
+        generateValue: true      - key: DATABASE_URL
+        sync: false
