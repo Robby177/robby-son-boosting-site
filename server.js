@@ -58,7 +58,7 @@ app.get('/api/config', (_req,res) => {
 app.post('/api/orders', (req,res) => {
  const {name,email,platform,service,profile,quantity,paymentCode=''} = req.body || {};
  if (![name,email,platform,service,profile].every(v => typeof v === 'string' && v.trim()) ||
-     typeof paymentCode !== 'string' || !/^\S+@\S+\.\S+$/.test(email) || !services[platform]?.includes(service) ||
+     typeof paymentCode !== 'string' || !/^[A-Za-z0-9]{6,30}$/.test(paymentCode.trim()) || !/^\S+@\S+\.\S+$/.test(email) || !services[platform]?.includes(service) ||
      !Number.isInteger(quantity) || quantity < 100 || quantity > 100000 ||
      name.length > 80 || email.length > 120 || profile.length > 300 || paymentCode.length > 30) {
    return res.status(400).json({error:'Please check your details. Minimum quantity is 100.'});
