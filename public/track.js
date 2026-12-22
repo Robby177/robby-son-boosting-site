@@ -11,7 +11,7 @@
    const data=await response.json();if(!response.ok)throw new Error(data.error||'Unable to find this order.');
    currentOrder={order:data.orderNumber,email};
    $('result-title').textContent='Order #'+data.orderNumber;
-   $('r-platform').textContent=data.platform;$('r-service').textContent=data.service;$('r-goal').textContent=data.goal||'Order details submitted';
+   $('r-platform').textContent=data.platform;$('r-service').textContent=data.service;
    $('r-amount').textContent='KSh '+Number(data.amount).toLocaleString('en-KE');
    $('r-date').textContent=new Date(data.createdAt).toLocaleString();
    $('r-status').textContent=data.status;$('r-status').className='status'+(data.status==='Completed'?' done':data.status==='Rejected'?' rejected':'');
@@ -50,10 +50,15 @@
  try{
   const params=new URLSearchParams(window.location.search);
   if(params.get('newOrder')==='1'){
-   const pending=JSON.parse(sessionStorage.getItem('robbySonPendingTrack')||'null');sessionStorage.removeItem('robbySonPendingTrack');
+   let pending=null;
+   try{pending=JSON.parse(sessionStorage.getItem('robbySonPendingTrack')||'null');}catch(_){}
    params.delete('newOrder');window.history.replaceState({},'',window.location.pathname+(params.toString()?'?'+params.toString():''));
-   if(pending?.orderId&&pending?.email){$('order').value=String(pending.orderId);$('email').value=pending.email;loadOrder(pending.orderId,pending.email);}
-   else message.textContent='Your order is ready. Enter the order number and checkout email to continue.';
+   if(pending?.orderId&&pending?.email){
+    $('order').value=String(pending.orderId);
+    $('email').value=String(pending.email);
+    try{sessionStorage.removeItem('robbySonPendingTrack');}catch(_){}
+    loadOrder(pending.orderId,pending.email);
+   }else message.textContent='Your order is ready. Enter the order number and checkout email to continue.';
   }
  }catch(_){message.textContent='Your order is ready. Enter the order number and checkout email to continue.';}
 })();
