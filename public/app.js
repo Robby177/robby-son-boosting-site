@@ -6,9 +6,11 @@ const paymentCode=form.elements.paymentCode,deliveryEstimate=document.querySelec
 const choices={'TikTok':['Followers','Video views','Likes'],'Instagram':['Followers','Reel views','Likes'],'Facebook':['Page followers','Post reach','Post engagement']};
 let config=null,amount=50;
 function updateServices(){service.innerHTML='<option value="">Choose a service</option>';(choices[platform.value]||[]).forEach(item=>{const option=document.createElement('option');option.textContent=item;service.append(option)});}
-function updatePrice(){const n=Math.max(500,Number(quantity.value)||500);amount=Math.ceil(n/500)*50;price.value='KSh '+amount.toLocaleString('en-KE');}\nfunction updateDeliveryEstimate(){const followers=['Followers','Page followers'].includes(service.value);deliveryEstimate.textContent='Estimated delivery: '+(followers?'24–72 hours':'1–24 hours')+' after payment verification. This is an estimate, not a guarantee.';}
+function updatePrice(){const n=Math.max(500,Number(quantity.value)||500);amount=Math.ceil(n/500)*50;price.value='KSh '+amount.toLocaleString('en-KE');}
+function updateDeliveryEstimate(){const followers=['Followers','Page followers'].includes(service.value);deliveryEstimate.textContent='Estimated delivery: '+(followers?'24–72 hours':'1–24 hours')+' after payment verification. This is an estimate, not a guarantee.';}
 function showMessage(text){message.textContent=text;}
-platform.addEventListener('change',()=>{updateServices();updateDeliveryEstimate();});\nservice.addEventListener('change',updateDeliveryEstimate);
+platform.addEventListener('change',()=>{updateServices();updateDeliveryEstimate();});
+service.addEventListener('change',updateDeliveryEstimate);
 quantity.addEventListener('input',updatePrice);
 document.querySelector('#year').textContent=new Date().getFullYear();
 fetch('/api/config',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('Payment setup unavailable');return r.json();}).then(c=>{config=c;if(!c.configured||!c.paymentNumber){paymentCopy.textContent='Online payment is temporarily unavailable. Please try again later.';document.querySelector('#show-payment').disabled=true;}else{paymentCopy.textContent='Send the exact amount below to the Pochi la Biashara number shown. The number is provided securely by the website.';}}).catch(()=>{paymentCopy.textContent='Could not load payment details. Refresh the page or try again later.';document.querySelector('#show-payment').disabled=true;});
