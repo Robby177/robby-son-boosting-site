@@ -161,7 +161,7 @@ app.get('/api/admin/orders',requireAdmin,asyncRoute(async (req,res) => {
 }));
 app.get('/api/admin/summary',requireAdmin,asyncRoute(async (_req,res) => {
  const totalsResult = await query(`SELECT COUNT(*)::int AS total,
- COALESCE(SUM(CASE WHEN status IN ('Pending payment','Awaiting review','Awaiting payment') THEN 1 ELSE 0 END),0)::int AS pending,
+ COALESCE(SUM(CASE WHEN status IN ('Pending payment','Awaiting review','Awaiting payment','Awaiting approval') THEN 1 ELSE 0 END),0)::int AS pending,
  COALESCE(SUM(CASE WHEN status='In progress' THEN 1 ELSE 0 END),0)::int AS in_progress,
  COALESCE(SUM(CASE WHEN status='Completed' THEN 1 ELSE 0 END),0)::int AS completed,
  COALESCE(SUM(CASE WHEN suspicious=1 THEN 1 ELSE 0 END),0)::int AS flagged,
@@ -208,8 +208,9 @@ app.post('/api/orders/:id/payment-code',rateLimit({windowMs:15*60*1000,limit:5,s
  if(order.status!=='Awaiting payment'||Number(order.amount)<1)return res.status(409).json({error:'Your order is not currently awaiting payment.'});
  const duplicate=await query('SELECT id FROM orders WHERE UPPER(payment_code)=$1 AND id<>$2 LIMIT 1',[code,id]);
  if(duplicate.rowCount)return res.status(409).json({error:'This M-Pesa transaction code has already been submitted.'});
- await query("UPDATE orders SET payment_code=$1 WHERE id=$2",[code,id]);
- res.json({ok:true,message:'Payment code submitted. We will verify the transaction manually.'});
+ await query("UPDATE orders SET payment_code=$1,status='Awaiting approval' WHERE id=$2",[code,id]);
+ await query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[id,'payment_code_submitted','Customer submitted an M-Pesa code; order is awaiting admin payment verification and approval.']);
+ res.json({ok:true,message:'Payment code submitted. Your order is now awaiting admin approval.'});
 }));
 
 app.post('/api/orders/:id/details',rateLimit({windowMs:15*60*1000,limit:5,standardHeaders:'draft-7',legacyHeaders:false}),asyncRoute(async(req,res)=>{
@@ -235,6 +236,8 @@ app.post('/api/admin/orders/:id/verify-payment',requireAdmin,asyncRoute(async (r
  const order=result.rows[0];
  if (!order) return res.status(404).json({error:'Order not found.'});
  if (!order.payment_code) return res.status(409).json({error:'This order has no M-Pesa transaction code. Confirm payment directly before verifying.'});
+ const stateResult=await query('SELECT status FROM orders WHERE id=$1',[id]);
+ if (stateResult.rows[0]?.status!=='Awaiting approval') return res.status(409).json({error:'This order must be awaiting approval after the customer submits a payment code.'});
  const duplicateCode = await query('SELECT id FROM orders WHERE UPPER(payment_code)=UPPER($1) AND id<>$2 LIMIT 1',[order.payment_code,id]);
  if (duplicateCode.rowCount) return res.status(409).json({error:'This M-Pesa transaction code is also attached to another order. Review both orders and confirm the correct payment before proceeding.'});
  await query("UPDATE orders SET payment_verified=1,payment_verified_at=CURRENT_TIMESTAMP,status='Payment received' WHERE id=$1",[id]);
