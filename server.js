@@ -72,16 +72,16 @@ function validPublicUrl(value) {
 }
 
 app.post('/api/preorders', asyncRoute(async (req,res) => {
- const {name,email,platform,service} = req.body || {};
- if (![name,email,platform,service].every(v => typeof v === 'string' && v.trim()) ||
+ const {name,email,platform,service,profile,goal} = req.body || {};
+ if (![name,email,platform,service,profile,goal].every(v => typeof v === 'string' && v.trim()) ||
      !/^\S+@\S+\.\S+$/.test(email.trim()) || !services[platform]?.includes(service) ||
-     name.trim().length > 80 || email.trim().length > 120) {
-  return res.status(400).json({error:'Please enter your name, valid email, platform and service.'});
+     name.trim().length > 80 || email.trim().length > 120 || profile.trim().length > 300 || goal.trim().length > 1000 || !validPublicUrl(profile.trim())) {
+  return res.status(400).json({error:'Please enter your name, valid email, platform, service, public profile/page link and order instructions.'});
  }
  const cleanEmail=email.trim().toLowerCase();
  const result=await query(
-  "INSERT INTO orders (name,email,platform,service,profile,quantity,amount,payment_code,status,suspicious,suspicious_reason,request_details,details_complete) VALUES ($1,$2,$3,$4,'',0,50,'','Awaiting payment',0,'','',FALSE) RETURNING id",
-  [name.trim(),cleanEmail,platform,service]
+  "INSERT INTO orders (name,email,platform,service,profile,quantity,amount,payment_code,status,suspicious,suspicious_reason,request_details,details_complete) VALUES ($1,$2,$3,$4,$5,0,50,'','Awaiting payment',0,'',$6,TRUE) RETURNING id",
+  [name.trim(),cleanEmail,platform,service,profile.trim(),goal.trim()]
  );
  res.status(201).json({ok:true,orderId:Number(result.rows[0].id),amount:50,status:'Awaiting payment'});
 }));
@@ -110,11 +110,11 @@ app.get('/api/track', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardH
  if (!Number.isSafeInteger(orderId) || orderId < 1 || !/^\S+@\S+\.\S+$/.test(email)) {
    return res.status(400).json({error:'Enter a valid order number and checkout email.'});
  }
- const result = await query('SELECT id,email,platform,service,quantity,amount,status,created_at,payment_verified_at,request_details,details_complete,payment_verified FROM orders WHERE id=$1 AND email=$2',[orderId,email]);
+ const result = await query('SELECT id,email,platform,service,quantity,amount,status,created_at,payment_verified_at,request_details,details_complete,payment_verified,payment_code FROM orders WHERE id=$1 AND email=$2',[orderId,email]);
  const order = result.rows[0];
  if (!order) return res.status(404).json({error:'We could not find an order matching those details. Check the order number and email.'});
  res.set('Cache-Control','no-store');
- res.json({orderNumber:Number(order.id),platform:order.platform,service:order.service,goal:order.request_details,amount:Number(order.amount||0),status:order.status,createdAt:order.created_at,quoted:Boolean(Number(order.amount)>0),paymentVerified:Boolean(order.payment_verified),detailsComplete:Boolean(order.details_complete),paymentNumber:order.status==='Awaiting payment'?String(process.env.POCHI_PAYMENT_NUMBER||'').trim()||null:null});
+ res.json({orderNumber:Number(order.id),platform:order.platform,service:order.service,goal:order.request_details,amount:Number(order.amount||0),status:order.status,createdAt:order.created_at,quoted:Boolean(Number(order.amount)>0),paymentVerified:Boolean(order.payment_verified),detailsComplete:Boolean(order.details_complete),paymentCodeSubmitted:Boolean(String(order.payment_code||'').trim()),paymentNumber:order.status==='Awaiting payment'?String(process.env.POCHI_PAYMENT_NUMBER||'').trim()||null:null});
 }));
 
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
