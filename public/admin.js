@@ -74,7 +74,7 @@
   function renderOrders() {
     const query = $('#search').value.trim().toLowerCase();
     const filtered = allOrders.filter(order =>
-      [order.id,order.name,order.email,order.platform,order.service,order.profile,order.payment_code,order.status,order.suspicious_reason]
+      [order.id,order.name,order.email,order.phone,order.platform,order.service,order.profile,order.payment_code,order.status,order.suspicious_reason]
         .some(value => String(value ?? '').toLowerCase().includes(query))
     );
     ordersBody.replaceChildren();
@@ -91,7 +91,7 @@
       const name = document.createElement('strong');
       name.textContent = order.name || 'Customer';
       const email = document.createElement('small');
-      email.textContent = order.email || '';
+      email.textContent = (order.email || '') + (order.phone ? ' · M-Pesa: ' + order.phone : '');
       email.style.cssText = 'display:block;color:#9da8c2;margin-top:4px';
       customer.append(name,email);
       row.append(customer);
