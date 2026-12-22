@@ -57,6 +57,9 @@ const services = {
  'Instagram': ['Followers','Reel views','Likes'],
  'Facebook': ['Page followers','Post reach','Post engagement']
 };
+function deliveryEstimateFor(service) {
+ return ['Followers','Page followers'].includes(service) ? '24–72 hours after payment verification (estimate only)' : '1–24 hours after payment verification (estimate only)';
+}
 app.get('/api/config', (_req,res) => {
  const paymentNumber = String(process.env.POCHI_PAYMENT_NUMBER || '').trim();
  res.set('Cache-Control','no-store');
@@ -102,11 +105,11 @@ app.get('/api/track', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardH
  if (!Number.isSafeInteger(orderId) || orderId < 1 || !/^\S+@\S+\.\S+$/.test(email)) {
    return res.status(400).json({error:'Enter a valid order number and checkout email.'});
  }
- const result = await query('SELECT id,email,platform,service,quantity,amount,status,created_at FROM orders WHERE id=$1 AND email=$2',[orderId,email]);
+ const result = await query('SELECT id,email,platform,service,quantity,amount,status,created_at,payment_verified_at FROM orders WHERE id=$1 AND email=$2',[orderId,email]);
  const order = result.rows[0];
  if (!order) return res.status(404).json({error:'We could not find an order matching those details. Check the order number and email.'});
  res.set('Cache-Control','no-store');
- res.json({orderNumber:Number(order.id),platform:order.platform,service:order.service,quantity:order.quantity,amount:order.amount,status:order.status,createdAt:order.created_at});
+ res.json({orderNumber:Number(order.id),platform:order.platform,service:order.service,quantity:order.quantity,amount:order.amount,status:order.status,createdAt:order.created_at,deliveryEstimate:deliveryEstimateFor(order.service),deliveryStarts:order.payment_verified_at || null});
 }));
 
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
