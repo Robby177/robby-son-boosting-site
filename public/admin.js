@@ -283,14 +283,36 @@
       button.textContent = 'Sign in ↗';
     }
   });
+  document.querySelectorAll('[data-copy-link]').forEach(button => {
+    button.addEventListener('click',async () => {
+      const field = document.getElementById(button.dataset.copyLink);
+      const message = $('#links-message');
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(field.value);
+        } else {
+          field.focus();
+          field.select();
+          if (!document.execCommand('copy')) throw new Error('Copy was blocked by the browser.');
+          field.setSelectionRange(0,0);
+        }
+        say(message,'Link copied. You can now paste and share it.');
+      } catch (_) {
+        field.focus();
+        field.select();
+        say(message,'Select and copy the link shown above.',true);
+      }
+    });
+  });
   $('#refresh').addEventListener('click',() => refreshData(true).catch(error => say(adminMsg,error.message,true)));
   $('#search').addEventListener('input',renderOrders);
   $('#customer-search').addEventListener('input',renderCustomers);
   document.querySelectorAll('[data-tab]').forEach(button => {
     button.addEventListener('click',() => {
-      const customers = button.dataset.tab === 'customers';
-      $('#orders-view').hidden = customers;
-      $('#customers-view').hidden = !customers;
+      const selected = button.dataset.tab;
+      $('#orders-view').hidden = selected !== 'orders';
+      $('#customers-view').hidden = selected !== 'customers';
+      $('#settings-view').hidden = selected !== 'settings';
       document.querySelectorAll('[data-tab]').forEach(tab => tab.setAttribute('aria-pressed',String(tab === button)));
     });
   });
