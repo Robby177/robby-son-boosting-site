@@ -1,0 +1,19 @@
+{
+  "id": "/",
+  "name": "Robby Son Boosting",
+  "short_name": "Robby Son",
+  "description": "Order and track social media promotion services.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#10152a",
+  "theme_color": "#10152a",
+  "icons": [
+    {
+      "src": "/icons/robby-son.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
