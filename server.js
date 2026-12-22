@@ -83,7 +83,7 @@ app.post('/api/preorders', asyncRoute(async (req,res) => {
      !/^0[17][0-9]{8}$/.test(phoneDigits) ||
      !/^\S+@\S+\.\S+$/.test(email.trim()) || !services[platform]?.includes(service) || !Number.isSafeInteger(quantity) || quantity<1 || quantity>200000 || !Number.isSafeInteger(amount) || amount>10000000 ||
      name.trim().length > 80 || email.trim().length > 120 || profile.trim().length > 300 || !validPublicUrl(profile.trim())) {
-  return res.status(400).json({error:'Please enter your name, valid email, Kenyan mobile number, platform, service and public profile/page link.'});
+  return res.status(400).json({error:'Please enter your name, valid email, Kenyan mobile number, platform, service and public post or video link.'});
  }
  const cleanEmail=email.trim().toLowerCase();
  const result=await query(
