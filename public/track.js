@@ -26,4 +26,24 @@
   }catch(error){message.textContent=error.message||'A network error occurred. Please try again.';message.classList.add('error');}
   finally{button.disabled=false;button.textContent='Check order status ↗';}
  });
+ // Automatically show the tracking result immediately after a successful checkout.
+ try{
+  const params=new URLSearchParams(window.location.search);
+  if(params.get('newOrder')==='1'){
+   const pending=JSON.parse(sessionStorage.getItem('robbySonPendingTrack')||'null');
+   sessionStorage.removeItem('robbySonPendingTrack');
+   params.delete('newOrder');
+   const cleanUrl=window.location.pathname+(params.toString()?'?'+params.toString():'');
+   window.history.replaceState({},'',cleanUrl);
+   if(pending&&pending.orderId&&pending.email){
+    $('order').value=String(pending.orderId);
+    $('email').value=pending.email;
+    form.requestSubmit();
+   }else{
+    message.textContent='Your order was submitted. Enter the order number and checkout email to view its status.';
+   }
+  }
+ }catch(_){
+  message.textContent='Your order was submitted. Enter the order number and checkout email to view its status.';
+ }
 })();
