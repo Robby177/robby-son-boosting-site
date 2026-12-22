@@ -98,7 +98,7 @@
       row.append(cell(order.platform + ' / ' + order.service));
       const profileCell = document.createElement('td');
       const profileLink = document.createElement('a');
-      profileLink.textContent = order.profile || '—';
+      profileLink.textContent = order.profile || (order.details_complete === false ? 'Awaiting customer details' : '—');
       profileLink.style.cssText = 'display:inline-block;max-width:180px;overflow:hidden;text-overflow:ellipsis;vertical-align:middle;color:#b8f36b';
       try {
         const profileUrl = new URL(order.profile);
@@ -108,9 +108,9 @@
           profileLink.rel = 'noopener noreferrer';
         }
       } catch (_) {}
-      profileCell.append(profileLink);
+      if (order.profile) profileCell.append(profileLink); else profileCell.textContent = order.details_complete === false ? 'Awaiting customer details' : '—';
       row.append(profileCell);
-      row.append(cell(order.request_details || '—'));
+      row.append(cell(order.request_details || (order.details_complete === false ? 'Awaiting payment verification' : '—')));
       const quoteCell=document.createElement('td');
       const quoteInput=document.createElement('input');
       quoteInput.type='number';quoteInput.min='0';quoteInput.max='10000000';quoteInput.step='1';quoteInput.value=Number(order.amount||0);quoteInput.setAttribute('aria-label','Quote amount in KSh for order '+order.id);quoteInput.style.cssText='width:110px;min-width:110px;margin:0;padding:7px';
