@@ -4,6 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta name="theme-color" content="#10152a">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Robby Admin">
+  <link rel="manifest" href="/admin.webmanifest">
+  <link rel="icon" href="/icons/robby-son.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="/icons/robby-son.svg">
   <title>Admin Dashboard | Robby Son</title>
   <link rel="stylesheet" href="/styles.css">
   <style>
@@ -55,7 +61,7 @@
 <body>
   <header class="top">
     <a class="brand" href="/"><span class="brandmark">R</span><span>ROBBY SON<small>ADMIN PORTAL</small></span></a>
-    <a class="navcta" href="/">← Back to site</a>
+    <div style="display:flex;gap:8px;align-items:center"><button class="button ghost" id="install-admin-app" type="button">Install app</button><a class="navcta" href="/">← Back to site</a></div>
   </header>
   <main class="admin">
     <div class="eyebrow">PRIVATE MANAGEMENT</div>
@@ -134,5 +140,8 @@
     </section>
   </main>
   <script src="/admin.js" defer></script>
+  <script>
+    (()=>{let promptEvent=null;const button=document.getElementById("install-admin-app");if(!button)return;window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();promptEvent=event;button.hidden=false;});button.addEventListener("click",async()=>{if(promptEvent){promptEvent.prompt();await promptEvent.userChoice;promptEvent=null;}else{alert("Open Chrome menu ⋮ and choose Install app or Add to Home screen.");}});window.addEventListener("appinstalled",()=>{button.textContent="App installed";});if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));}})();
+  </script>
 </body>
 </html>
