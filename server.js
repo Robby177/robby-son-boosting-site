@@ -37,6 +37,7 @@ async function initializeDatabase() {
     );
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS request_details TEXT NOT NULL DEFAULT '';
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS details_complete BOOLEAN NOT NULL DEFAULT TRUE;
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS phone TEXT NOT NULL DEFAULT '';
     ALTER TABLE orders ALTER COLUMN quantity SET DEFAULT 0;
     ALTER TABLE orders ALTER COLUMN amount SET DEFAULT 0;
     CREATE TABLE IF NOT EXISTS admin_audit (
@@ -72,16 +73,19 @@ function validPublicUrl(value) {
 }
 
 app.post('/api/preorders', asyncRoute(async (req,res) => {
- const {name,email,platform,service,profile} = req.body || {};
- if (![name,email,platform,service,profile].every(v => typeof v === 'string' && v.trim()) ||
+ const {name,email,phone,platform,service,profile} = req.body || {};
+ const cleanPhone = typeof phone === 'string' ? phone.trim().replace(/[\\s()-]/g,'') : '';
+ const phoneDigits = cleanPhone.replace(/^\\+?254/, '0');
+ if (![name,email,phone,platform,service,profile].every(v => typeof v === 'string' && v.trim()) ||
+     !/^0[17][0-9]{8}$/.test(phoneDigits) ||
      !/^\S+@\S+\.\S+$/.test(email.trim()) || !services[platform]?.includes(service) ||
      name.trim().length > 80 || email.trim().length > 120 || profile.trim().length > 300 || !validPublicUrl(profile.trim())) {
-  return res.status(400).json({error:'Please enter your name, valid email, platform, service and public profile/page link.'});
+  return res.status(400).json({error:'Please enter your name, valid email, Kenyan mobile number, platform, service and public profile/page link.'});
  }
  const cleanEmail=email.trim().toLowerCase();
  const result=await query(
-  "INSERT INTO orders (name,email,platform,service,profile,quantity,amount,payment_code,status,suspicious,suspicious_reason,request_details,details_complete) VALUES ($1,$2,$3,$4,$5,0,50,'','Awaiting payment',0,'','',TRUE) RETURNING id",
-  [name.trim(),cleanEmail,platform,service,profile.trim()]
+  "INSERT INTO orders (name,email,phone,platform,service,profile,quantity,amount,payment_code,status,suspicious,suspicious_reason,request_details,details_complete) VALUES ($1,$2,$3,$4,$5,$6,0,50,'','Awaiting payment',0,'','',TRUE) RETURNING id",
+  [name.trim(),cleanEmail,phoneDigits,platform,service,profile.trim()]
  );
  res.status(201).json({ok:true,orderId:Number(result.rows[0].id),amount:50,status:'Awaiting payment'});
 }));
