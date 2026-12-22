@@ -155,7 +155,7 @@ app.patch('/api/admin/orders/:id',requireAdmin,(req,res) => {
  if (!allowed.includes(req.body?.status)) return res.status(400).json({error:'Invalid status.'});
  const order=db.prepare('SELECT id,payment_verified,status FROM orders WHERE id=?').get(id);
  if (!order) return res.status(404).json({error:'Order not found.'});
- if (req.body.status==='Payment received' && !order.payment_verified) return res.status(409).json({error:'Verify the M-Pesa payment first, then mark it as received.'});
+ if (['Payment received','In progress','Completed'].includes(req.body.status) && !order.payment_verified) return res.status(409).json({error:'Verify the M-Pesa payment first before marking this order as received, in progress, or completed.'});
  db.prepare('UPDATE orders SET status=? WHERE id=?').run(req.body.status,id);
  db.prepare('INSERT INTO admin_audit (order_id,action,details) VALUES (?,?,?)').run(id,'status_changed',req.body.status);
  res.json({ok:true});
@@ -166,6 +166,8 @@ app.post('/api/admin/orders/:id/verify-payment',requireAdmin,(req,res) => {
  const order=db.prepare('SELECT id,payment_code FROM orders WHERE id=?').get(id);
  if (!order) return res.status(404).json({error:'Order not found.'});
  if (!order.payment_code) return res.status(409).json({error:'This order has no M-Pesa transaction code. Confirm payment directly before verifying.'});
+ const duplicateCode = db.prepare('SELECT id FROM orders WHERE payment_code=? AND id<>? LIMIT 1').get(order.payment_code,id);
+ if (duplicateCode) return res.status(409).json({error:'This M-Pesa transaction code is also attached to another order. Review both orders and confirm the correct payment before proceeding.'});
  db.prepare("UPDATE orders SET payment_verified=1,payment_verified_at=CURRENT_TIMESTAMP,status='Payment received' WHERE id=?").run(id);
  db.prepare('INSERT INTO admin_audit (order_id,action,details) VALUES (?,?,?)').run(id,'payment_verified','Admin manually verified the M-Pesa transaction.');
  res.json({ok:true});
