@@ -4,9 +4,9 @@
  if(!form)return;
  const platform=form.elements.platform,service=form.elements.service,message=document.querySelector('#form-message');
  const choices={
-  TikTok:['Profile and content review','Video content strategy','Organic audience-building guidance'],
-  Instagram:['Profile optimization','Reels content strategy','Organic audience-building guidance'],
-  Facebook:['Page improvement advice','Content planning','Community-building guidance']
+  TikTok:['Likes','Followers','Views'],
+  Instagram:['Likes','Followers','Views'],
+  Facebook:['Likes','Followers','Views']
  };
  function showMessage(text,error=false){message.textContent=text;message.classList.toggle('error',error);}
  function updateServices(){
