@@ -12,7 +12,7 @@
   const adminMsg = $('#admin-msg');
   const ordersBody = $('#orders');
   const emptyState = $('#empty-state');
-  const statusOptions = ['Awaiting review', 'Awaiting payment', 'Payment received', 'In progress', 'Completed', 'Rejected'];
+  const statusOptions = ['Awaiting review', 'Awaiting payment', 'Pending payment', 'Payment received', 'In progress', 'Completed', 'Rejected'];
 
   function say(element, text, error = false) {
     element.textContent = text;
