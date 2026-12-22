@@ -2,7 +2,10 @@
   'use strict';
   let token = '';
   let allOrders = [];
-  const $ = (selector) => document.querySelector(selector);
+  let allCustomers = [];
+  let latestOrderId = 0;
+  let pollHandle = null;
+  const $ = selector => document.querySelector(selector);
   const login = $('#login');
   const dashboard = $('#dashboard');
   const loginMsg = $('#login-msg');
@@ -11,14 +14,22 @@
   const emptyState = $('#empty-state');
   const statusOptions = ['Pending payment', 'Payment received', 'In progress', 'Completed', 'Rejected'];
 
-  function message(element, text, isError = false) {
+  function say(element, text, error = false) {
     element.textContent = text;
-    element.classList.toggle('error', isError);
+    element.classList.toggle('error', error);
+  }
+  function money(value) {
+    return 'KSh ' + Number(value || 0).toLocaleString('en-KE');
   }
   async function api(url, options = {}) {
     const headers = { ...(options.headers || {}) };
     if (token) headers['x-admin-token'] = token;
-    const response = await fetch(url, { ...options, headers });
+    let response;
+    try {
+      response = await fetch(url, { ...options, headers, cache: 'no-store' });
+    } catch (_) {
+      throw new Error('Network problem. Check your connection and try again.');
+    }
     let data = {};
     try { data = await response.json(); } catch (_) { data = {}; }
     if (!response.ok) {
@@ -27,67 +38,110 @@
     }
     return data;
   }
+  function stopPolling() {
+    if (pollHandle) clearInterval(pollHandle);
+    pollHandle = null;
+  }
   function expireSession() {
+    stopPolling();
     token = '';
     allOrders = [];
+    allCustomers = [];
     dashboard.hidden = true;
     login.hidden = false;
     $('#password').value = '';
-    message(loginMsg, 'Your session expired. Please sign in again.', true);
+    say(loginMsg, 'Your session expired. Please sign in again.', true);
   }
   function statusClass(status) {
-    if (status === 'Payment received') return 'paid';
-    if (status === 'In progress') return 'progress';
-    if (status === 'Completed') return 'done';
-    if (status === 'Rejected') return 'rejected';
-    return 'pending';
+    return ({'Payment received':'paid','In progress':'progress','Completed':'done','Rejected':'rejected'})[status] || 'pending';
   }
-  function makeCell(value) {
+  function cell(value) {
     const td = document.createElement('td');
     td.textContent = value == null || value === '' ? '—' : String(value);
     return td;
   }
-  function updateStats() {
-    $('#stat-total').textContent = allOrders.length;
-    $('#stat-pending').textContent = allOrders.filter(o => o.status === 'Pending payment').length;
-    $('#stat-progress').textContent = allOrders.filter(o => o.status === 'In progress').length;
-    $('#stat-completed').textContent = allOrders.filter(o => o.status === 'Completed').length;
+  function updateSummary(data) {
+    $('#stat-total').textContent = Number(data.total || 0).toLocaleString();
+    $('#stat-pending').textContent = Number(data.pending || 0).toLocaleString();
+    $('#stat-progress').textContent = Number(data.in_progress || 0).toLocaleString();
+    $('#stat-completed').textContent = Number(data.completed || 0).toLocaleString();
+    $('#stat-revenue').textContent = money(data.verified_revenue);
+    $('#stat-today').textContent = money(data.today_revenue);
+    $('#stat-month').textContent = money(data.month_revenue);
+    $('#stat-flagged').textContent = Number(data.flagged || 0).toLocaleString();
+    return Number(data.latest_order_id || 0);
   }
   function renderOrders() {
     const query = $('#search').value.trim().toLowerCase();
-    const filtered = allOrders.filter(o => [o.id, o.name, o.email, o.platform, o.service, o.payment_code, o.status].some(v => String(v ?? '').toLowerCase().includes(query)));
+    const filtered = allOrders.filter(order =>
+      [order.id,order.name,order.email,order.platform,order.service,order.profile,order.payment_code,order.status,order.suspicious_reason]
+        .some(value => String(value ?? '').toLowerCase().includes(query))
+    );
     ordersBody.replaceChildren();
     $('#order-count').textContent = filtered.length + (filtered.length === 1 ? ' order' : ' orders') + (query ? ' found' : '');
     emptyState.hidden = filtered.length > 0;
     if (!filtered.length) {
       emptyState.querySelector('strong').textContent = allOrders.length ? 'No matching orders' : 'No orders yet';
-      emptyState.lastChild.textContent = allOrders.length ? 'Try a different name, email, order number or payment code.' : 'New customer requests will appear here after they are submitted.';
       return;
     }
     filtered.forEach(order => {
       const row = document.createElement('tr');
-      row.append(makeCell('#' + order.id));
+      row.append(cell('#' + order.id));
       const customer = document.createElement('td');
       const name = document.createElement('strong');
-      name.textContent = order.name;
+      name.textContent = order.name || 'Customer';
       const email = document.createElement('small');
-      email.textContent = order.email;
+      email.textContent = order.email || '';
       email.style.cssText = 'display:block;color:#9da8c2;margin-top:4px';
-      customer.append(name, email);
+      customer.append(name,email);
       row.append(customer);
-      row.append(makeCell(order.platform + ' / ' + order.service));
-      row.append(makeCell(Number(order.quantity).toLocaleString()));
-      row.append(makeCell('KSh ' + Number(order.amount).toLocaleString()));
-      row.append(makeCell(order.payment_code));
+      row.append(cell(order.platform + ' / ' + order.service));
+      row.append(cell(Number(order.quantity || 0).toLocaleString()));
+      row.append(cell(money(order.amount)));
+      row.append(cell(order.payment_code));
+      const reviewCell = document.createElement('td');
+      if (Number(order.suspicious) === 1) {
+        const flag = document.createElement('span');
+        flag.className = 'flag-pill';
+        flag.textContent = 'Review';
+        flag.title = order.suspicious_reason || 'Manual review required';
+        reviewCell.append(flag);
+      } else {
+        const clear = document.createElement('span');
+        clear.className = 'verified-pill';
+        clear.textContent = 'No flag';
+        reviewCell.append(clear);
+      }
+      row.append(reviewCell);
       const statusCell = document.createElement('td');
       const pill = document.createElement('span');
       pill.className = 'status-pill ' + statusClass(order.status);
-      pill.textContent = order.status;
+      pill.textContent = order.status || 'Pending payment';
       statusCell.append(pill);
       row.append(statusCell);
-      const actionCell = document.createElement('td');
+      const actions = document.createElement('td');
+      const verify = document.createElement('button');
+      verify.type = 'button';
+      verify.className = 'button primary';
+      verify.textContent = Number(order.payment_verified) === 1 ? 'Payment verified' : 'Verify payment';
+      verify.disabled = Number(order.payment_verified) === 1 || !order.payment_code;
+      verify.title = !order.payment_code ? 'No M-Pesa transaction code supplied' : 'Confirm the transaction in Pochi before verifying';
+      verify.addEventListener('click', async () => {
+        if (!window.confirm('Have you checked this exact M-Pesa transaction in your Pochi account and confirmed the amount?')) return;
+        verify.disabled = true;
+        verify.textContent = 'Verifying…';
+        try {
+          await api('/api/admin/orders/' + encodeURIComponent(order.id) + '/verify-payment',{method:'POST'});
+          say(adminMsg,'Payment for order #' + order.id + ' marked as verified.');
+          await refreshData(false);
+        } catch (error) {
+          say(adminMsg,error.message,true);
+          verify.disabled = false;
+          verify.textContent = 'Verify payment';
+        }
+      });
       const select = document.createElement('select');
-      select.setAttribute('aria-label', 'Status for order ' + order.id);
+      select.setAttribute('aria-label','Status for order ' + order.id);
       statusOptions.forEach(status => {
         const option = document.createElement('option');
         option.value = status;
@@ -96,80 +150,152 @@
       });
       select.value = statusOptions.includes(order.status) ? order.status : 'Pending payment';
       const save = document.createElement('button');
-      save.className = 'button primary';
       save.type = 'button';
-      save.textContent = 'Save';
-      save.style.marginTop = '8px';
-      save.addEventListener('click', async () => {
+      save.className = 'button ghost';
+      save.textContent = 'Save status';
+      save.style.marginTop = '6px';
+      save.addEventListener('click',async () => {
         save.disabled = true;
         save.textContent = 'Saving…';
         try {
-          await api('/api/admin/orders/' + encodeURIComponent(order.id), {
-            method: 'PATCH',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: select.value })
+          await api('/api/admin/orders/' + encodeURIComponent(order.id),{
+            method:'PATCH',
+            headers:{'Content-Type':'application/json'},
+            body:JSON.stringify({status:select.value})
           });
-          message(adminMsg, 'Order #' + order.id + ' updated.');
-          await loadOrders(false);
+          say(adminMsg,'Order #' + order.id + ' status updated.');
+          await refreshData(false);
         } catch (error) {
-          message(adminMsg, error.message, true);
+          say(adminMsg,error.message,true);
         } finally {
           save.disabled = false;
-          save.textContent = 'Save';
+          save.textContent = 'Save status';
         }
       });
-      actionCell.append(select, save);
-      row.append(actionCell);
+      actions.append(verify,document.createElement('br'),select,document.createElement('br'),save);
+      row.append(actions);
       ordersBody.append(row);
     });
   }
-  async function loadOrders(showLoading = true) {
-    if (showLoading) message(adminMsg, 'Loading orders…');
-    const orders = await api('/api/admin/orders');
-    if (!Array.isArray(orders)) throw new Error('The server returned an unexpected order response.');
-    allOrders = orders;
-    updateStats();
-    renderOrders();
-    if (showLoading) message(adminMsg, 'Orders refreshed successfully.');
+  function renderCustomers() {
+    const query = $('#customer-search').value.trim().toLowerCase();
+    const filtered = allCustomers.filter(customer => [customer.name,customer.email].some(value => String(value || '').toLowerCase().includes(query)));
+    const target = $('#customers');
+    target.replaceChildren();
+    $('#customer-count').textContent = filtered.length + (filtered.length === 1 ? ' customer' : ' customers');
+    $('#customer-empty').hidden = filtered.length > 0;
+    filtered.forEach(customer => {
+      const card = document.createElement('article');
+      card.className = 'customer';
+      const name = document.createElement('strong');
+      name.textContent = customer.name || 'Customer';
+      const email = document.createElement('small');
+      email.textContent = customer.email;
+      const meta = document.createElement('div');
+      meta.className = 'customer-meta';
+      const count = document.createElement('span');
+      count.textContent = Number(customer.orders || 0) + ' orders';
+      const spend = document.createElement('span');
+      spend.textContent = money(customer.verified_spend) + ' verified spend';
+      const last = document.createElement('span');
+      last.textContent = 'Last order: ' + (customer.last_order || '—');
+      meta.append(count,spend,last);
+      card.append(name,email,meta);
+      target.append(card);
+    });
   }
-  $('#login-form').addEventListener('submit', async event => {
+  async function refreshData(showMessage = true) {
+    if (showMessage) say(adminMsg,'Refreshing dashboard…');
+    const [summary,orders,customers] = await Promise.all([
+      api('/api/admin/summary'),
+      api('/api/admin/orders?limit=300'),
+      api('/api/admin/customers')
+    ]);
+    if (!Array.isArray(orders) || !Array.isArray(customers)) throw new Error('The server returned an unexpected dashboard response.');
+    const currentLatest = updateSummary(summary);
+    if (latestOrderId && currentLatest > latestOrderId) {
+      const added = currentLatest - latestOrderId;
+      $('#notification').textContent = 'New order notification: ' + added + (added === 1 ? ' new order has' : ' new orders have') + ' arrived. Review the Orders tab.';
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try { new Notification('Robby Son: new order received',{body:added + ' new customer order(s) need review.'}); } catch (_) {}
+      }
+    }
+    latestOrderId = Math.max(latestOrderId,currentLatest);
+    allOrders = orders;
+    allCustomers = customers;
+    renderOrders();
+    renderCustomers();
+    if (showMessage) say(adminMsg,'Dashboard updated.');
+  }
+  function startPolling() {
+    stopPolling();
+    pollHandle = setInterval(() => refreshData(false).catch(error => say(adminMsg,error.message,true)),60000);
+  }
+  $('#login-form').addEventListener('submit',async event => {
     event.preventDefault();
     const button = $('#sign-in');
     button.disabled = true;
     button.textContent = 'Signing in…';
-    message(loginMsg, 'Checking admin access…');
+    say(loginMsg,'Checking admin access…');
     try {
-      const data = await api('/api/admin/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ password: $('#password').value })
+      const result = await api('/api/admin/login',{
+        method:'POST',
+        headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({password:$('#password').value})
       });
-      if (!data.token) throw new Error('Login response did not include a session token.');
-      token = data.token;
-      await loadOrders(false);
+      if (!result.token) throw new Error('Login response did not include a session token.');
+      token = result.token;
+      latestOrderId = 0;
+      await refreshData(false);
       login.hidden = true;
       dashboard.hidden = false;
       $('#password').value = '';
-      message(adminMsg, 'Welcome back. Your orders are up to date.');
+      say(adminMsg,'Welcome back. Orders and customer records are up to date.');
+      startPolling();
     } catch (error) {
       token = '';
-      message(loginMsg, error.message, true);
+      say(loginMsg,error.message,true);
     } finally {
       button.disabled = false;
       button.textContent = 'Sign in ↗';
     }
   });
-  $('#refresh').addEventListener('click', () => loadOrders(true).catch(error => message(adminMsg, error.message, true)));
-  $('#search').addEventListener('input', renderOrders);
-  $('#logout').addEventListener('click', () => {
+  $('#refresh').addEventListener('click',() => refreshData(true).catch(error => say(adminMsg,error.message,true)));
+  $('#search').addEventListener('input',renderOrders);
+  $('#customer-search').addEventListener('input',renderCustomers);
+  document.querySelectorAll('[data-tab]').forEach(button => {
+    button.addEventListener('click',() => {
+      const customers = button.dataset.tab === 'customers';
+      $('#orders-view').hidden = customers;
+      $('#customers-view').hidden = !customers;
+      document.querySelectorAll('[data-tab]').forEach(tab => tab.setAttribute('aria-pressed',String(tab === button)));
+    });
+  });
+  $('#logout').addEventListener('click',() => {
+    stopPolling();
     token = '';
     allOrders = [];
+    allCustomers = [];
     ordersBody.replaceChildren();
+    $('#customers').replaceChildren();
     dashboard.hidden = true;
     login.hidden = false;
     $('#password').value = '';
     $('#search').value = '';
-    updateStats();
-    message(loginMsg, 'You have signed out.');
+    $('#customer-search').value = '';
+    say(loginMsg,'You have signed out.');
   });
+  if ('Notification' in window && Notification.permission === 'default') {
+    // Browser notifications are optional; dashboard alerts work without permission.
+    const notificationButton = document.createElement('button');
+    notificationButton.type = 'button';
+    notificationButton.className = 'button ghost';
+    notificationButton.textContent = 'Enable browser alerts';
+    notificationButton.addEventListener('click',async () => {
+      const permission = await Notification.requestPermission();
+      notificationButton.textContent = permission === 'granted' ? 'Browser alerts enabled' : 'Browser alerts not enabled';
+      notificationButton.disabled = true;
+    });
+    $('#notification').after(notificationButton);
+  }
 })();
