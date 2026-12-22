@@ -1,0 +1,19 @@
+{
+  "id": "/admin",
+  "name": "Robby Son Admin",
+  "short_name": "Robby Admin",
+  "description": "Private Robby Son order management dashboard.",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#10152a",
+  "theme_color": "#10152a",
+  "icons": [
+    {
+      "src": "/icons/robby-son.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
