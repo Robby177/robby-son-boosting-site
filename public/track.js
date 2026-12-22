@@ -20,7 +20,7 @@
    $('r-quantity').textContent=Number(data.quantity).toLocaleString('en-KE');
    $('r-amount').textContent='KSh '+Number(data.amount).toLocaleString('en-KE');
    $('r-date').textContent=data.createdAt;
-   $('r-status').textContent=data.status;
+   $('r-status').textContent=data.status;\n   $('r-delivery').textContent=data.deliveryEstimate||'Timing will be confirmed after payment verification.';
    $('r-status').className='status'+(data.status==='Completed'?' done':data.status==='Rejected'?' rejected':'');
    result.hidden=false;message.textContent='Your latest order status is shown below.';
   }catch(error){message.textContent=error.message||'A network error occurred. Please try again.';message.classList.add('error');}
