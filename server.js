@@ -57,9 +57,9 @@ app.use(express.static(path.join(__dirname, 'public')));
 app.use('/api/orders', rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: 'draft-7', legacyHeaders: false }));
 
 const services = {
- 'TikTok': ['Profile and content review','Video content strategy','Organic audience-building guidance'],
- 'Instagram': ['Profile optimization','Reels content strategy','Organic audience-building guidance'],
- 'Facebook': ['Page improvement advice','Content planning','Community-building guidance']
+ 'TikTok': ['Likes','Followers','Views'],
+ 'Instagram': ['Likes','Followers','Views'],
+ 'Facebook': ['Likes','Followers','Views']
 };
 function validPublicUrl(value) {
  try {
