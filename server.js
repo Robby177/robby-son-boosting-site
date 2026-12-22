@@ -12,7 +12,7 @@ const dataDir = process.env.DATA_DIR || (process.env.NODE_ENV === 'production' ?
 fs.mkdirSync(dataDir, { recursive: true });
 const db = new Database(path.join(dataDir, 'orders.sqlite'));
 db.pragma('journal_mode = WAL');
-db.exec(\`
+db.exec(`
 CREATE TABLE IF NOT EXISTS orders (
  id INTEGER PRIMARY KEY AUTOINCREMENT,
  name TEXT NOT NULL, email TEXT NOT NULL, platform TEXT NOT NULL,
@@ -27,7 +27,7 @@ CREATE TABLE IF NOT EXISTS admin_audit (
  action TEXT NOT NULL,
  details TEXT NOT NULL DEFAULT '',
  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-);\`);
+);`);
 function addColumn(name, definition) {
  const columns = db.prepare('PRAGMA table_info(orders)').all();
  if (!columns.some(column => column.name === name)) db.exec('ALTER TABLE orders ADD COLUMN ' + name + ' ' + definition);
@@ -110,7 +110,7 @@ app.get('/api/admin/orders',requireAdmin,(req,res) => {
  res.json(db.prepare('SELECT * FROM orders ORDER BY id DESC LIMIT ?').all(limit));
 });
 app.get('/api/admin/summary',requireAdmin,(_req,res) => {
- const totals = db.prepare(\`SELECT COUNT(*) AS total,
+ const totals = db.prepare(`SELECT COUNT(*) AS total,
  SUM(CASE WHEN status='Pending payment' THEN 1 ELSE 0 END) AS pending,
  SUM(CASE WHEN status='In progress' THEN 1 ELSE 0 END) AS in_progress,
  SUM(CASE WHEN status='Completed' THEN 1 ELSE 0 END) AS completed,
@@ -118,15 +118,15 @@ app.get('/api/admin/summary',requireAdmin,(_req,res) => {
  SUM(CASE WHEN payment_verified=1 THEN amount ELSE 0 END) AS verified_revenue,
  SUM(CASE WHEN payment_verified=1 AND date(created_at)=date('now') THEN amount ELSE 0 END) AS today_revenue,
  SUM(CASE WHEN payment_verified=1 AND strftime('%Y-%m',created_at)=strftime('%Y-%m','now') THEN amount ELSE 0 END) AS month_revenue
- FROM orders\`).get();
+ FROM orders`).get();
  const latest = db.prepare('SELECT COALESCE(MAX(id),0) AS latest_order_id FROM orders').get();
  res.json({...totals,...latest});
 });
 app.get('/api/admin/customers',requireAdmin,(_req,res) => {
- const customers = db.prepare(\`SELECT email, MAX(name) AS name, COUNT(*) AS orders,
+ const customers = db.prepare(`SELECT email, MAX(name) AS name, COUNT(*) AS orders,
  SUM(CASE WHEN payment_verified=1 THEN amount ELSE 0 END) AS verified_spend,
  MAX(created_at) AS last_order
- FROM orders GROUP BY email ORDER BY last_order DESC LIMIT 300\`).all();
+ FROM orders GROUP BY email ORDER BY last_order DESC LIMIT 300`).all();
  res.json(customers);
 });
 app.patch('/api/admin/orders/:id',requireAdmin,(req,res) => {
