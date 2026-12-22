@@ -11,7 +11,7 @@ const port = Number(process.env.PORT || 3000);
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required; refusing to start without persistent PostgreSQL storage.');
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
-  ssl: { rejectUnauthorized: false },
+  ssl: { rejectUnauthorized: true },
   max: 5,
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis: 10000
