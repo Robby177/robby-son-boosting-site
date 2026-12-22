@@ -121,7 +121,7 @@ function adminValid(req) {
  const key = process.env.ADMIN_SESSION_SECRET;
  if (!password || !key) return false;
  const parts = String(req.get('x-admin-token') || '').split('.');
- if (parts.length !== 2 || !/^\\d{13}$/.test(parts[0]) || !/^[a-f0-9]{64}$/.test(parts[1])) return false;
+ if (parts.length !== 2 || !/^\d{13}$/.test(parts[0]) || !/^[a-f0-9]{64}$/.test(parts[1])) return false;
  const age = Date.now() - Number(parts[0]);
  if (!Number.isFinite(age) || age < 0 || age > SESSION_TTL_MS) return false;
  const expected = sessionSignature(password,key,parts[0]);
