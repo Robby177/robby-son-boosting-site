@@ -144,8 +144,6 @@
     </section>
   </main>
   <script src="/admin.js" defer></script>
-  <script>
-    (()=>{let promptEvent=null;const button=document.getElementById("install-admin-app");if(!button)return;window.addEventListener("beforeinstallprompt",event=>{event.preventDefault();promptEvent=event;button.hidden=false;});button.addEventListener("click",async()=>{if(promptEvent){promptEvent.prompt();await promptEvent.userChoice;promptEvent=null;}else{alert("Open Chrome menu ⋮ and choose Install app or Add to Home screen.");}});window.addEventListener("appinstalled",()=>{button.textContent="App installed";});if("serviceWorker" in navigator){window.addEventListener("load",()=>navigator.serviceWorker.register("/sw.js").catch(()=>{}));}})();
-  </script>
+  <script src="/admin-install.js" defer></script>
 </body>
 </html>
