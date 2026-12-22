@@ -6,7 +6,7 @@ const paymentCode=form.elements.paymentCode;
 const choices={'TikTok':['Followers','Video views','Likes'],'Instagram':['Followers','Reel views','Likes'],'Facebook':['Page followers','Post reach','Post engagement']};
 let config=null,amount=50;
 function updateServices(){service.innerHTML='<option value="">Choose a service</option>';(choices[platform.value]||[]).forEach(item=>{const option=document.createElement('option');option.textContent=item;service.append(option)});}
-function updatePrice(){const n=Math.max(100,Number(quantity.value)||100);amount=Math.ceil(n/100)*50;price.value='KSh '+amount.toLocaleString('en-KE');}
+function updatePrice(){const n=Math.max(500,Number(quantity.value)||500);amount=Math.ceil(n/500)*50;price.value='KSh '+amount.toLocaleString('en-KE');}
 function showMessage(text){message.textContent=text;}
 platform.addEventListener('change',()=>{updateServices();});
 quantity.addEventListener('input',updatePrice);
