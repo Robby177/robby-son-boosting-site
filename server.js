@@ -32,9 +32,11 @@ async function initializeDatabase() {
       payment_verified_at TIMESTAMPTZ,
       suspicious INTEGER NOT NULL DEFAULT 0,
       suspicious_reason TEXT NOT NULL DEFAULT '',
-      request_details TEXT NOT NULL DEFAULT ''
+      request_details TEXT NOT NULL DEFAULT '',
+      details_complete BOOLEAN NOT NULL DEFAULT TRUE
     );
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS request_details TEXT NOT NULL DEFAULT '';
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS details_complete BOOLEAN NOT NULL DEFAULT TRUE;
     ALTER TABLE orders ALTER COLUMN quantity SET DEFAULT 0;
     ALTER TABLE orders ALTER COLUMN amount SET DEFAULT 0;
     CREATE TABLE IF NOT EXISTS admin_audit (
@@ -67,6 +69,22 @@ function validPublicUrl(value) {
   return ['https:','http:'].includes(parsed.protocol) && Boolean(parsed.hostname) && !parsed.username && !parsed.password;
  } catch (_) { return false; }
 }
+
+app.post('/api/preorders', asyncRoute(async (req,res) => {
+ const {name,email,platform,service} = req.body || {};
+ if (![name,email,platform,service].every(v => typeof v === 'string' && v.trim()) ||
+     !/^\\S+@\\S+\\.\\S+$/.test(email.trim()) || !services[platform]?.includes(service) ||
+     name.trim().length > 80 || email.trim().length > 120) {
+  return res.status(400).json({error:'Please enter your name, valid email, platform and service.'});
+ }
+ const cleanEmail=email.trim().toLowerCase();
+ const result=await query(
+  "INSERT INTO orders (name,email,platform,service,profile,quantity,amount,payment_code,status,suspicious,suspicious_reason,request_details,details_complete) VALUES ($1,$2,$3,$4,'',0,50,'','Awaiting payment',0,'','',FALSE) RETURNING id",
+  [name.trim(),cleanEmail,platform,service]
+ );
+ res.status(201).json({ok:true,orderId:Number(result.rows[0].id),amount:50,status:'Awaiting payment'});
+}));
+
 app.post('/api/orders', asyncRoute(async (req,res) => {
  const {name,email,platform,service,profile,goal} = req.body || {};
  if (![name,email,platform,service,profile,goal].every(v => typeof v === 'string' && v.trim()) ||
@@ -91,11 +109,11 @@ app.get('/api/track', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardH
  if (!Number.isSafeInteger(orderId) || orderId < 1 || !/^\S+@\S+\.\S+$/.test(email)) {
    return res.status(400).json({error:'Enter a valid order number and checkout email.'});
  }
- const result = await query('SELECT id,email,platform,service,quantity,amount,status,created_at,payment_verified_at,request_details FROM orders WHERE id=$1 AND email=$2',[orderId,email]);
+ const result = await query('SELECT id,email,platform,service,quantity,amount,status,created_at,payment_verified_at,request_details,details_complete,payment_verified FROM orders WHERE id=$1 AND email=$2',[orderId,email]);
  const order = result.rows[0];
  if (!order) return res.status(404).json({error:'We could not find an order matching those details. Check the order number and email.'});
  res.set('Cache-Control','no-store');
- res.json({orderNumber:Number(order.id),platform:order.platform,service:order.service,goal:order.request_details,amount:Number(order.amount||0),status:order.status,createdAt:order.created_at,quoted:Boolean(Number(order.amount)>0),paymentVerified:Boolean(order.payment_verified),paymentNumber:order.status==='Awaiting payment'?String(process.env.POCHI_PAYMENT_NUMBER||'').trim()||null:null});
+ res.json({orderNumber:Number(order.id),platform:order.platform,service:order.service,goal:order.request_details,amount:Number(order.amount||0),status:order.status,createdAt:order.created_at,quoted:Boolean(Number(order.amount)>0),paymentVerified:Boolean(order.payment_verified),detailsComplete:Boolean(order.details_complete),paymentNumber:order.status==='Awaiting payment'?String(process.env.POCHI_PAYMENT_NUMBER||'').trim()||null:null});
 }));
 
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
@@ -162,12 +180,13 @@ app.patch('/api/admin/orders/:id',requireAdmin,asyncRoute(async (req,res) => {
  if (!Number.isSafeInteger(id) || id<1) return res.status(400).json({error:'Invalid order ID.'});
  if (!allowed.includes(status)) return res.status(400).json({error:'Invalid status.'});
  if (amount !== undefined && (!Number.isInteger(amount) || amount<0 || amount>10000000)) return res.status(400).json({error:'Quote must be a whole KSh amount between 0 and 10,000,000.'});
- const result=await query('SELECT id,payment_verified,amount FROM orders WHERE id=$1',[id]);
+ const result=await query('SELECT id,payment_verified,amount,details_complete FROM orders WHERE id=$1',[id]);
  const order=result.rows[0];
  if (!order) return res.status(404).json({error:'Order not found.'});
  const finalAmount=amount===undefined?Number(order.amount||0):amount;
  if (['Awaiting payment','Payment received','In progress','Completed'].includes(status) && finalAmount<1) return res.status(409).json({error:'Enter and save a quote amount before requesting payment or progressing this order.'});
  if (['Payment received','In progress','Completed'].includes(status) && !order.payment_verified) return res.status(409).json({error:'Verify the customer payment first.'});
+ if (['In progress','Completed'].includes(status) && !order.details_complete) return res.status(409).json({error:'Wait for the customer to submit the full order details after payment verification.'});
  await query('UPDATE orders SET status=$1,amount=$2 WHERE id=$3',[status,finalAmount,id]);
  await query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[id,'order_updated','Status: '+status+'; quote: KSh '+finalAmount]);
  res.json({ok:true});
@@ -184,6 +203,23 @@ app.post('/api/orders/:id/payment-code',rateLimit({windowMs:15*60*1000,limit:5,s
  await query("UPDATE orders SET payment_code=$1 WHERE id=$2",[code,id]);
  res.json({ok:true,message:'Payment code submitted. We will verify the transaction manually.'});
 }));
+
+app.post('/api/orders/:id/details',rateLimit({windowMs:15*60*1000,limit:5,standardHeaders:'draft-7',legacyHeaders:false}),asyncRoute(async(req,res)=>{
+ const id=Number(req.params.id),email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'';
+ const profile=typeof req.body?.profile==='string'?req.body.profile.trim():'';
+ const goal=typeof req.body?.goal==='string'?req.body.goal.trim():'';
+ if(!Number.isSafeInteger(id)||id<1||!/^\\S+@\\S+\\.\\S+$/.test(email)||!profile||profile.length>300||!validPublicUrl(profile)||!goal||goal.length>1000)
+  return res.status(400).json({error:'Enter a valid public profile/page link and order details.'});
+ const found=await query('SELECT id,status,payment_verified,details_complete FROM orders WHERE id=$1 AND email=$2',[id,email]);
+ const order=found.rows[0];
+ if(!order)return res.status(404).json({error:'We could not find an order matching those details.'});
+ if(!order.payment_verified||order.status!=='Payment received')return res.status(409).json({error:'Your payment must be verified before submitting order details.'});
+ if(order.details_complete)return res.status(409).json({error:'Your order details have already been submitted.'});
+ await query('UPDATE orders SET profile=$1,request_details=$2,details_complete=TRUE WHERE id=$3',[profile,goal,id]);
+ await query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[id,'details_submitted','Customer submitted the post-payment order details.']);
+ res.json({ok:true,message:'Your order details have been submitted. We will review them and update your order status.'});
+}));
+
 app.post('/api/admin/orders/:id/verify-payment',requireAdmin,asyncRoute(async (req,res) => {
  const id=Number(req.params.id);
  if (!Number.isSafeInteger(id) || id<1) return res.status(400).json({error:'Invalid order ID.'});
