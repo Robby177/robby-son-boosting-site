@@ -60,15 +60,15 @@ const services = {
 app.get('/api/config', (_req,res) => {
  const paymentNumber = String(process.env.POCHI_PAYMENT_NUMBER || '').trim();
  res.set('Cache-Control','no-store');
- res.json({ configured: Boolean(paymentNumber), paymentNumber: paymentNumber || null, pricePer100: 50, currency: 'KSh' });
+ res.json({ configured: Boolean(paymentNumber), paymentNumber: paymentNumber || null, pricePer500: 50, currency: 'KSh' });
 });
 app.post('/api/orders', asyncRoute(async (req,res) => {
  const {name,email,platform,service,profile,quantity,paymentCode=''} = req.body || {};
  if (![name,email,platform,service,profile].every(v => typeof v === 'string' && v.trim()) ||
      typeof paymentCode !== 'string' || !/^[A-Za-z0-9]{6,30}$/.test(paymentCode.trim()) || !/^\S+@\S+\.\S+$/.test(email) || !services[platform]?.includes(service) ||
-     !Number.isInteger(quantity) || quantity < 100 || quantity > 100000 ||
+     !Number.isInteger(quantity) || quantity < 500 || quantity > 100000 || quantity % 500 !== 0 ||
      name.length > 80 || email.length > 120 || profile.length > 300 || paymentCode.length > 30) {
-   return res.status(400).json({error:'Please check your details. Minimum quantity is 100.'});
+   return res.status(400).json({error:'Please check your details. Quantity must be in multiples of 500, starting at 500.'});
  }
  const cleanEmail = email.trim().toLowerCase();
  const cleanProfile = profile.trim();
@@ -80,7 +80,7 @@ app.post('/api/orders', asyncRoute(async (req,res) => {
  if (!['https:','http:'].includes(profileUrl.protocol) || !profileUrl.hostname || profileUrl.username || profileUrl.password) {
    return res.status(400).json({error:'Enter a valid public profile or post URL beginning with https:// or http://.'});
  }
- const amount = Math.ceil(quantity / 100) * 50;
+ const amount = Math.ceil(quantity / 500) * 50;
  const [duplicateResult,repeatedResult] = await Promise.all([
    query("SELECT id FROM orders WHERE email=$1 AND profile=$2 AND created_at >= NOW() - INTERVAL '1 day' LIMIT 1",[cleanEmail,cleanProfile]),
    query('SELECT id FROM orders WHERE UPPER(payment_code)=$1 LIMIT 1',[cleanCode])
