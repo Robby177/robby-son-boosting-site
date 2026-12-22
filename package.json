@@ -1,0 +1,10 @@
+{
+  "name": "robby-son-boosting-site",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Professional social media growth services storefront",
+  "main": "server.js",
+  "scripts": { "start": "node server.js", "check": "node --check server.js" },
+  "engines": { "node": ">=20" },
+  "dependencies": { "better-sqlite3": "^11.8.1", "express": "^4.21.2", "helmet": "^8.0.0", "express-rate-limit": "^7.5.0" }
+}
