@@ -12,7 +12,7 @@
   const adminMsg = $('#admin-msg');
   const ordersBody = $('#orders');
   const emptyState = $('#empty-state');
-  const statusOptions = ['Awaiting review', 'Awaiting payment', 'Pending payment', 'Payment received', 'In progress', 'Completed', 'Rejected'];
+  const statusOptions = ['Awaiting review', 'Awaiting payment', 'Awaiting approval', 'Pending payment', 'Payment received', 'In progress', 'Completed', 'Rejected'];
 
   function say(element, text, error = false) {
     element.textContent = text;
@@ -53,7 +53,7 @@
     say(loginMsg, 'Your session expired. Please sign in again.', true);
   }
   function statusClass(status) {
-    return ({'Awaiting payment':'pending','Payment received':'paid','In progress':'progress','Completed':'done','Rejected':'rejected'})[status] || 'pending';
+    return ({'Awaiting payment':'pending','Awaiting approval':'pending','Payment received':'paid','In progress':'progress','Completed':'done','Rejected':'rejected'})[status] || 'pending';
   }
   function cell(value) {
     const td = document.createElement('td');
@@ -140,21 +140,21 @@
       const verify = document.createElement('button');
       verify.type = 'button';
       verify.className = 'button primary';
-      verify.textContent = Number(order.payment_verified) === 1 ? 'Payment verified' : 'Verify payment';
+      verify.textContent = Number(order.payment_verified) === 1 ? 'Payment verified & approved' : 'Verify payment & approve';
       verify.disabled = Number(order.payment_verified) === 1 || !order.payment_code;
-      verify.title = !order.payment_code ? 'No M-Pesa transaction code supplied' : 'Confirm the transaction in Pochi before verifying';
+      verify.title = !order.payment_code ? 'No M-Pesa transaction code supplied' : 'Check the exact payment in Pochi; this also approves the order';
       verify.addEventListener('click', async () => {
-        if (!window.confirm('Have you checked this exact M-Pesa transaction in your Pochi account and confirmed the amount?')) return;
+        if (!window.confirm('Have you checked this exact M-Pesa transaction in Pochi and confirmed the amount? This will verify payment and approve the order.')) return;
         verify.disabled = true;
         verify.textContent = 'Verifying…';
         try {
           await api('/api/admin/orders/' + encodeURIComponent(order.id) + '/verify-payment',{method:'POST'});
-          say(adminMsg,'Payment for order #' + order.id + ' marked as verified.');
+          say(adminMsg,'Payment for order #' + order.id + ' verified and approved. You can now move it to In progress when ready.');
           await refreshData(false);
         } catch (error) {
           say(adminMsg,error.message,true);
           verify.disabled = false;
-          verify.textContent = 'Verify payment';
+          verify.textContent = 'Verify payment & approve';
         }
       });
       const select = document.createElement('select');
