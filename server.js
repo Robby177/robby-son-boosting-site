@@ -72,16 +72,16 @@ function validPublicUrl(value) {
 }
 
 app.post('/api/preorders', asyncRoute(async (req,res) => {
- const {name,email,platform,service,profile,goal} = req.body || {};
- if (![name,email,platform,service,profile,goal].every(v => typeof v === 'string' && v.trim()) ||
+ const {name,email,platform,service,profile} = req.body || {};
+ if (![name,email,platform,service,profile].every(v => typeof v === 'string' && v.trim()) ||
      !/^\S+@\S+\.\S+$/.test(email.trim()) || !services[platform]?.includes(service) ||
-     name.trim().length > 80 || email.trim().length > 120 || profile.trim().length > 300 || goal.trim().length > 1000 || !validPublicUrl(profile.trim())) {
-  return res.status(400).json({error:'Please enter your name, valid email, platform, service, public profile/page link and order instructions.'});
+     name.trim().length > 80 || email.trim().length > 120 || profile.trim().length > 300 || !validPublicUrl(profile.trim())) {
+  return res.status(400).json({error:'Please enter your name, valid email, platform, service and public profile/page link.'});
  }
  const cleanEmail=email.trim().toLowerCase();
  const result=await query(
-  "INSERT INTO orders (name,email,platform,service,profile,quantity,amount,payment_code,status,suspicious,suspicious_reason,request_details,details_complete) VALUES ($1,$2,$3,$4,$5,0,50,'','Awaiting payment',0,'',$6,TRUE) RETURNING id",
-  [name.trim(),cleanEmail,platform,service,profile.trim(),goal.trim()]
+  "INSERT INTO orders (name,email,platform,service,profile,quantity,amount,payment_code,status,suspicious,suspicious_reason,request_details,details_complete) VALUES ($1,$2,$3,$4,$5,0,50,'','Awaiting payment',0,'','',TRUE) RETURNING id",
+  [name.trim(),cleanEmail,platform,service,profile.trim()]
  );
  res.status(201).json({ok:true,orderId:Number(result.rows[0].id),amount:50,status:'Awaiting payment'});
 }));
