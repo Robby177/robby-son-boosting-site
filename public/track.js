@@ -25,7 +25,14 @@
     paymentPanel.hidden=true;paymentForm.hidden=true;
    }
    result.hidden=false;
-   if(!(data.status==='Awaiting payment'&&data.paymentCodeSubmitted))message.textContent=data.paymentVerified?'Payment received and verified. Your order is ready for review.':'Your order details are saved. Complete payment to finish checkout.';
+   if(!(data.status==='Awaiting payment'&&data.paymentCodeSubmitted)){
+    if(data.status==='Payment received')message.textContent='Payment verified. Your order is ready for review before genuine promotion begins.';
+    else if(data.status==='In progress')message.textContent='Your genuine promotion is in progress. We will mark the order complete only after the agreed work is delivered.';
+    else if(data.status==='Completed')message.textContent='Your order has been marked completed by the service team.';
+    else if(data.status==='Rejected')message.textContent='This order was not accepted. Please contact the business for the next steps.';
+    else if(data.status==='Awaiting review')message.textContent='Your order is awaiting review.';
+    else message.textContent='Your order details are saved. Complete payment to finish checkout.';
+   }
   }catch(error){message.textContent=error.message||'A network error occurred. Please try again.';message.classList.add('error');}
   finally{button.disabled=false;button.textContent='Check order status ↗';}
  }
