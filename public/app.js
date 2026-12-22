@@ -15,14 +15,14 @@
  form.addEventListener('submit',async event=>{
   event.preventDefault();if(!form.reportValidity())return;
   const data=Object.fromEntries(new FormData(form)),button=form.querySelector('button[type="submit"]');
-  button.disabled=true;button.textContent='Creating payment request…';showMessage('Preparing your KSh 50 payment…');
+  button.disabled=true;button.textContent='Placing order…';showMessage('Saving your order details…');
   try{
    const response=await fetch('/api/preorders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
    const result=await response.json();if(!response.ok)throw new Error(result.error||'Unable to start your order.');
    try{sessionStorage.setItem('robbySonPendingTrack',JSON.stringify({orderId:result.orderId,email:String(data.email||'').trim()}));}catch(_){}
    window.location.assign('/track.html?newOrder=1');
   }catch(error){showMessage(error.message||'A network error occurred. Please try again.',true);}
-  finally{button.disabled=false;button.textContent='Continue to KSh 50 payment ↗';}
+  finally{button.disabled=false;button.textContent='Place order & continue to payment ↗';}
  });
  updateServices();
 
