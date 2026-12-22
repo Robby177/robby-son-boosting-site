@@ -1,20 +1,32 @@
-const form=document.querySelector('#order-form');
-const platform=form.elements.platform, service=form.elements.service, quantity=form.elements.quantity, price=document.querySelector('#price'), message=document.querySelector('#form-message');
-const stageOne=document.querySelector('#stage-one'),stageTwo=document.querySelector('#stage-two'),stageThree=document.querySelector('#stage-three');
-const paymentCopy=document.querySelector('#payment-copy'),paymentRecipient=document.querySelector('#payment-recipient');
-const paymentCode=form.elements.paymentCode,deliveryEstimate=document.querySelector('#delivery-estimate');
-const choices={'TikTok':['Followers','Video views','Likes'],'Instagram':['Followers','Reel views','Likes'],'Facebook':['Page followers','Post reach','Post engagement']};
-let config=null,amount=50;
-function updateServices(){service.innerHTML='<option value="">Choose a service</option>';(choices[platform.value]||[]).forEach(item=>{const option=document.createElement('option');option.textContent=item;service.append(option)});}
-function updatePrice(){const n=Math.max(500,Number(quantity.value)||500);amount=Math.ceil(n/500)*50;price.value='KSh '+amount.toLocaleString('en-KE');}
-function updateDeliveryEstimate(){const followers=['Followers','Page followers'].includes(service.value);deliveryEstimate.textContent='Estimated delivery: '+(followers?'24–72 hours':'1–24 hours')+' after payment verification. This is an estimate, not a guarantee.';}
-function showMessage(text){message.textContent=text;}
-platform.addEventListener('change',()=>{updateServices();updateDeliveryEstimate();});
-service.addEventListener('change',updateDeliveryEstimate);
-quantity.addEventListener('input',updatePrice);
-document.querySelector('#year').textContent=new Date().getFullYear();
-fetch('/api/config',{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('Payment setup unavailable');return r.json();}).then(c=>{config=c;if(!c.configured||!c.paymentNumber){paymentCopy.textContent='Online payment is temporarily unavailable. Please try again later.';document.querySelector('#show-payment').disabled=true;}else{paymentCopy.textContent='Send the exact amount below to the Pochi la Biashara number shown. The number is provided securely by the website.';}}).catch(()=>{paymentCopy.textContent='Could not load payment details. Refresh the page or try again later.';document.querySelector('#show-payment').disabled=true;});
-document.querySelector('#show-payment').addEventListener('click',()=>{if(!platform.value||!service.value||!quantity.checkValidity()){showMessage('Choose a platform, service and valid quantity first.');return;}updatePrice();if(!config?.configured||!config.paymentNumber){showMessage('Payment details are unavailable. Please try again later.');return;}paymentRecipient.textContent=config.paymentNumber+' · Amount: KSh '+amount.toLocaleString('en-KE');stageOne.hidden=true;stageTwo.hidden=false;showMessage('');});
-document.querySelector('#confirm-payment').addEventListener('click',()=>{if(!paymentCode.value.trim()||!paymentCode.checkValidity()){showMessage('Enter the M-Pesa transaction code from your payment message.');return;}stageTwo.hidden=true;stageThree.hidden=false;showMessage('Payment code captured. Complete your details to submit the order. Payment is still subject to manual verification.');});
-form.addEventListener('submit',async e=>{e.preventDefault();if(stageThree.hidden)return;const data=Object.fromEntries(new FormData(form));data.quantity=Number(data.quantity);data.paymentCode=String(data.paymentCode||'').trim();if(!data.paymentCode){showMessage('An M-Pesa transaction code is required.');return;}showMessage('Submitting your paid order…');try{const response=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});const result=await response.json();if(!response.ok)throw new Error(result.error||'Unable to submit order.');try{sessionStorage.setItem('robbySonPendingTrack',JSON.stringify({orderId:result.orderId,email:String(data.email||'').trim()}));}catch(_){}window.location.assign('/track.html?newOrder=1');}catch(err){showMessage(err.message||'Something went wrong. Please try again.');}});
-updateServices();updatePrice();updateDeliveryEstimate();
+(() => {
+ 'use strict';
+ const form=document.querySelector('#order-form');
+ if(!form)return;
+ const platform=form.elements.platform,service=form.elements.service,message=document.querySelector('#form-message');
+ const choices={
+  TikTok:['Profile and content review','Video content strategy','Organic audience-building guidance'],
+  Instagram:['Profile optimization','Reels content strategy','Organic audience-building guidance'],
+  Facebook:['Page improvement advice','Content planning','Community-building guidance']
+ };
+ function showMessage(text,error=false){message.textContent=text;message.classList.toggle('error',error);}
+ function updateServices(){
+  service.replaceChildren();
+  const first=document.createElement('option');first.value='';first.textContent='Choose a service';service.append(first);
+  (choices[platform.value]||[]).forEach(item=>{const option=document.createElement('option');option.value=item;option.textContent=item;service.append(option);});
+ }
+ platform.addEventListener('change',updateServices);
+ const year=document.querySelector('#year');if(year)year.textContent=new Date().getFullYear();
+ form.addEventListener('submit',async event=>{
+  event.preventDefault();if(!form.reportValidity())return;
+  const data=Object.fromEntries(new FormData(form)),button=form.querySelector('button[type="submit"]');
+  button.disabled=true;button.textContent='Submitting request…';showMessage('Sending your request securely…');
+  try{
+   const response=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});
+   const result=await response.json();if(!response.ok)throw new Error(result.error||'Unable to submit your request.');
+   try{sessionStorage.setItem('robbySonPendingTrack',JSON.stringify({orderId:result.orderId,email:String(data.email||'').trim()}));}catch(_){}
+   window.location.assign('/track.html?newOrder=1');
+  }catch(error){showMessage(error.message||'A network error occurred. Please try again.',true);}
+  finally{button.disabled=false;button.textContent='Submit free request ↗';}
+ });
+ updateServices();
+})();
