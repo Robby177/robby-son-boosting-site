@@ -138,7 +138,7 @@ app.get('/api/admin/orders',requireAdmin,asyncRoute(async (req,res) => {
 }));
 app.get('/api/admin/summary',requireAdmin,asyncRoute(async (_req,res) => {
  const totalsResult = await query(`SELECT COUNT(*)::int AS total,
- COALESCE(SUM(CASE WHEN status='Pending payment' THEN 1 ELSE 0 END),0)::int AS pending,
+ COALESCE(SUM(CASE WHEN status IN ('Pending payment','Awaiting review','Awaiting payment') THEN 1 ELSE 0 END),0)::int AS pending,
  COALESCE(SUM(CASE WHEN status='In progress' THEN 1 ELSE 0 END),0)::int AS in_progress,
  COALESCE(SUM(CASE WHEN status='Completed' THEN 1 ELSE 0 END),0)::int AS completed,
  COALESCE(SUM(CASE WHEN suspicious=1 THEN 1 ELSE 0 END),0)::int AS flagged,
