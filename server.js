@@ -232,17 +232,42 @@ app.post('/api/orders/:id/details',rateLimit({windowMs:15*60*1000,limit:5,standa
 app.post('/api/admin/orders/:id/verify-payment',requireAdmin,asyncRoute(async (req,res) => {
  const id=Number(req.params.id);
  if (!Number.isSafeInteger(id) || id<1) return res.status(400).json({error:'Invalid order ID.'});
- const result=await query('SELECT id,payment_code FROM orders WHERE id=$1',[id]);
- const order=result.rows[0];
- if (!order) return res.status(404).json({error:'Order not found.'});
- if (!order.payment_code) return res.status(409).json({error:'This order has no M-Pesa transaction code. Confirm payment directly before verifying.'});
- const stateResult=await query('SELECT status FROM orders WHERE id=$1',[id]);
- if (stateResult.rows[0]?.status!=='Awaiting approval') return res.status(409).json({error:'This order must be awaiting approval after the customer submits a payment code.'});
- const duplicateCode = await query('SELECT id FROM orders WHERE UPPER(payment_code)=UPPER($1) AND id<>$2 LIMIT 1',[order.payment_code,id]);
- if (duplicateCode.rowCount) return res.status(409).json({error:'This M-Pesa transaction code is also attached to another order. Review both orders and confirm the correct payment before proceeding.'});
- await query("UPDATE orders SET payment_verified=1,payment_verified_at=CURRENT_TIMESTAMP,status='Payment received' WHERE id=$1",[id]);
- await query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[id,'payment_verified','Admin manually verified the M-Pesa transaction.']);
- res.json({ok:true});
+ const client=await pool.connect();
+ try {
+  await client.query('BEGIN');
+  const found=await client.query('SELECT id,status,payment_code,payment_verified FROM orders WHERE id=$1 FOR UPDATE',[id]);
+  const order=found.rows[0];
+  if (!order) {
+   await client.query('ROLLBACK');
+   return res.status(404).json({error:'Order not found.'});
+  }
+  if (Number(order.payment_verified)===1) {
+   await client.query('ROLLBACK');
+   return res.status(409).json({error:'Payment has already been verified for this order. Refresh the dashboard.'});
+  }
+  if (!String(order.payment_code||'').trim()) {
+   await client.query('ROLLBACK');
+   return res.status(409).json({error:'This order has no M-Pesa transaction code. Confirm payment directly before verifying.'});
+  }
+  if (!['Awaiting approval','Awaiting payment'].includes(order.status)) {
+   await client.query('ROLLBACK');
+   return res.status(409).json({error:'This order is not in a payment-verification state. Refresh the dashboard and check its status.'});
+  }
+  const duplicate=await client.query('SELECT id FROM orders WHERE UPPER(payment_code)=UPPER($1) AND id<>$2 LIMIT 1',[order.payment_code,id]);
+  if (duplicate.rowCount) {
+   await client.query('ROLLBACK');
+   return res.status(409).json({error:'This M-Pesa transaction code is attached to another order. Review both orders before approving.'});
+  }
+  await client.query("UPDATE orders SET payment_verified=1,payment_verified_at=CURRENT_TIMESTAMP,status='Payment received' WHERE id=$1",[id]);
+  await client.query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[id,'payment_verified','Admin manually verified the M-Pesa transaction.']);
+  await client.query('COMMIT');
+  res.json({ok:true,status:'Payment received',message:'Payment verified and order approved.'});
+ } catch (error) {
+  try { await client.query('ROLLBACK'); } catch (_) {}
+  throw error;
+ } finally {
+  client.release();
+ }
 }));
 app.get('/api/admin/orders/:id/audit',requireAdmin,asyncRoute(async (req,res) => {
  const id=Number(req.params.id);
