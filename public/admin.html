@@ -77,7 +77,7 @@
       <div class="notice" id="notification" role="status" aria-live="polite">Notifications will appear here when new orders arrive while this dashboard is open.</div>
       <div class="admin-grid">
         <div class="stat"><span>Total orders</span><strong id="stat-total">0</strong><small>All requests received</small></div>
-        <div class="stat"><span>Awaiting payment</span><strong id="stat-pending">0</strong><small>Need payment review</small></div>
+        <div class="stat"><span>Awaiting review</span><strong id="stat-pending">0</strong><small>New customer requests</small></div>
         <div class="stat"><span>In progress</span><strong id="stat-progress">0</strong><small>Active campaigns</small></div>
         <div class="stat"><span>Completed</span><strong id="stat-completed">0</strong><small>Finished orders</small></div>
         <div class="stat"><span>Verified revenue</span><strong id="stat-revenue">KSh 0</strong><small>Payments manually verified</small></div>
@@ -96,12 +96,12 @@
         </div>
         <div class="orders">
           <table>
-            <thead><tr><th>Order</th><th>Customer</th><th>Platform / service</th><th>Profile / post</th><th>Qty</th><th>Amount</th><th>M-Pesa code</th><th>Review</th><th>Status</th><th>Actions</th></tr></thead>
+            <thead><tr><th>Order</th><th>Customer</th><th>Platform / service</th><th>Profile / post</th><th>Growth goal</th><th>Quote (KSh)</th><th>M-Pesa code</th><th>Review</th><th>Status</th><th>Actions</th></tr></thead>
             <tbody id="orders"></tbody>
           </table>
           <div class="empty" id="empty-state"><strong>No orders yet</strong>New customer requests will appear here after they are submitted.</div>
         </div>
-        <p class="table-note">Always confirm the transaction in your Pochi account before pressing Verify payment. Suspicious flags are review warnings, not proof of fraud.</p>
+        <p class="table-note">Review each request and enter a quote in KSh. Set status to Awaiting payment only after agreeing the scope and price with the customer. Verify M-Pesa in Pochi before progressing. Suspicious flags are review warnings, not proof of fraud.</p>
       </section>
       <section id="customers-view" hidden>
         <div class="toolbar"><input id="customer-search" type="search" placeholder="Search customers by name or email" aria-label="Search customers"><span class="order-count" id="customer-count">0 customers</span></div>
