@@ -6,9 +6,20 @@
  const choices={TikTok:['Likes','Followers','Views'],Instagram:['Likes','Followers','Views'],Facebook:['Likes','Followers','Views']};
  function showMessage(text,error=false){message.textContent=text;message.classList.toggle('error',error);}
  function updateServices(){
+  const previous=service.value;
   service.replaceChildren();
-  const first=document.createElement('option');first.value='';first.textContent='Choose a service';service.append(first);
-  (choices[platform.value]||[]).forEach(item=>{const option=document.createElement('option');option.value=item;option.textContent=item;service.append(option);});
+  const first=document.createElement('option');
+  first.value='';
+  first.textContent=platform.value?'Choose a service':'Choose a service (select platform above)';
+  service.append(first);
+  const available=platform.value?(choices[platform.value]||[]):[...new Set(Object.values(choices).flat())];
+  available.forEach(item=>{
+   const option=document.createElement('option');
+   option.value=item;
+   option.textContent=item;
+   service.append(option);
+  });
+  if(available.includes(previous))service.value=previous;
  }
  platform.addEventListener('change',updateServices);
  function updatePrice(){const units=Math.max(1,Math.min(200000,Math.floor(Number(quantity.value)||1)));const total=units*50;if(orderTotal)orderTotal.textContent=total.toLocaleString('en-KE');priceCards.forEach(card=>{const selected=Number(card.dataset.price)===total;card.classList.toggle('selected',selected);card.setAttribute('aria-pressed',String(selected));});}
