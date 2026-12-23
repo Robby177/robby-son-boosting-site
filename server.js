@@ -140,7 +140,7 @@ app.post('/api/orders/:id/stk-push',rateLimit({windowMs:15*60*1000,limit:4,stand
  if(order.mpesa_checkout_request_id) return res.status(409).json({error:'A payment prompt has already been sent for this order. Check your phone or refresh the order status before retrying.'});
  const phone=normalizeMpesaPhone(order.phone);
  if(!phone) return res.status(400).json({error:'The phone number saved with this order is not a valid Kenyan M-Pesa number.'});
- const timestamp=new Date().toISOString().replace(/[-:TZ.]/g,'').slice(0,14);
+ const timestamp=new Intl.DateTimeFormat('en-GB',{timeZone:'Africa/Nairobi',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'}).formatToParts(new Date()).filter(p=>p.type!=='literal').map(p=>p.value).join('');
  const shortcode=String(process.env.MPESA_BUSINESS_SHORTCODE).trim();
  const till=String(process.env.MPESA_TILL_NUMBER).trim();
  const password=Buffer.from(shortcode+String(process.env.MPESA_PASSKEY).trim()+timestamp).toString('base64');
