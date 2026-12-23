@@ -304,9 +304,11 @@ app.patch('/api/admin/orders/:id',requireAdmin,asyncRoute(async (req,res) => {
  if (['Awaiting payment','Payment received','In progress','Completed'].includes(status) && finalAmount<1) return res.status(409).json({error:'Enter and save a quote amount before requesting payment or progressing this order.'});
  if (['Payment received','In progress','Completed'].includes(status) && !order.payment_verified) return res.status(409).json({error:'Verify the customer payment first.'});
  if (['In progress','Completed'].includes(status) && !order.details_complete) return res.status(409).json({error:'Wait for the customer to submit the full order details after payment verification.'});
- await query('UPDATE orders SET status=$1,amount=$2 WHERE id=$3',[status,finalAmount,id]);
+ const saved=await query('UPDATE orders SET status=$1,amount=$2 WHERE id=$3 RETURNING id,status,amount,payment_verified,details_complete',[status,finalAmount,id]);
+ if (!saved.rowCount || saved.rows[0].status!==status) return res.status(500).json({error:'The database did not confirm the requested status change. Please refresh and try again.'});
  await query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[id,'order_updated','Status: '+status+'; quote: KSh '+finalAmount]);
- res.json({ok:true});
+ res.set('Cache-Control','no-store');
+ res.json({ok:true,order:{...saved.rows[0],id:Number(saved.rows[0].id)},message:'Order #'+id+' status saved as '+status+'.'});
 }));
 app.post('/api/orders/:id/payment-code',rateLimit({windowMs:15*60*1000,limit:5,standardHeaders:'draft-7',legacyHeaders:false}),asyncRoute(async(req,res)=>{
  const id=Number(req.params.id),email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'',code=typeof req.body?.paymentCode==='string'?req.body.paymentCode.trim().toUpperCase():'';
