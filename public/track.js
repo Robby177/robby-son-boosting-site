@@ -1,6 +1,6 @@
 (() => {
  'use strict';
- const form=document.querySelector('#track-form'),message=document.querySelector('#track-message'),result=document.querySelector('#track-result'),button=document.querySelector('#track-submit');
+ const form=document.querySelector('#track-form'),message=document.querySelector('#track-message'),result=document.querySelector('#track-result'),button=document.querySelector('#track-submit'),stkButton=document.querySelector('#stk-submit'),stkHelp=document.querySelector('#stk-help');
  const $=id=>document.getElementById(id);let currentOrder=null;
  async function loadOrder(order,email){
   result.hidden=true;message.classList.remove('error');
@@ -15,14 +15,16 @@
    $('r-amount').textContent='KSh '+Number(data.amount).toLocaleString('en-KE');
    $('r-date').textContent=new Date(data.createdAt).toLocaleString();
    $('r-status').textContent=data.status;$('r-status').className='status'+(data.status==='Completed'?' done':data.status==='Rejected'?' rejected':'');
-   const paymentPanel=$('payment-panel'),paymentForm=$('payment-form');
+   const paymentPanel=$('payment-panel');
    if(data.status==='Awaiting payment'&&!data.paymentVerified){
-    $('payment-instructions').textContent=data.paymentNumber?'Your order is saved. Pay KSh '+Number(data.amount).toLocaleString('en-KE')+' to Pochi la Biashara number '+data.paymentNumber+'. Then submit your M-Pesa transaction code. We will verify it manually.':'Your order is saved. KSh '+Number(data.amount).toLocaleString('en-KE')+' is due. Contact the business to confirm Pochi payment details.';
-    paymentForm.hidden=!data.paymentNumber||data.paymentCodeSubmitted;
+    $('payment-instructions').textContent='Your order is saved. Pay KSh '+Number(data.amount).toLocaleString('en-KE')+' securely using the M-Pesa prompt sent to your phone.';
+    const cfg=await fetch('/api/payment-config',{cache:'no-store'}).then(r=>r.json()).catch(()=>({mpesaReady:false}));
+    stkButton.hidden=!cfg.mpesaReady;
+    stkButton.disabled=false;
+    stkHelp.textContent=cfg.mpesaReady?'Tap below to request an M-Pesa PIN prompt on the phone number you entered at checkout.':'Automatic M-Pesa is being configured. Please contact the business before making a manual payment.';
     paymentPanel.hidden=false;
-    if(data.paymentCodeSubmitted)message.textContent='Your M-Pesa code has been submitted and is awaiting manual payment verification.';
    }else{
-    paymentPanel.hidden=true;paymentForm.hidden=true;
+    paymentPanel.hidden=true;
    }
    result.hidden=false;
    if(!(data.status==='Awaiting payment'&&data.paymentCodeSubmitted)){
@@ -38,15 +40,15 @@
   finally{button.disabled=false;button.textContent='Check order status ↗';}
  }
  form.addEventListener('submit',event=>{event.preventDefault();loadOrder(String($('order').value).trim(),$('email').value.trim());});
- $('payment-form').addEventListener('submit',async event=>{
-  event.preventDefault();if(!currentOrder)return;const submit=$('payment-submit');submit.disabled=true;submit.textContent='Submitting…';
+ stkButton.addEventListener('click',async()=>{
+  if(!currentOrder)return;
+  stkButton.disabled=true;stkButton.textContent='Sending prompt…';stkHelp.textContent='Contacting Safaricom securely…';
   try{
-   const response=await fetch('/api/orders/'+encodeURIComponent(currentOrder.order)+'/payment-code',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:currentOrder.email,paymentCode:$('payment-code').value.trim()})});
-   const data=await response.json();if(!response.ok)throw new Error(data.error||'Unable to submit payment code.');
-   await loadOrder(currentOrder.order,currentOrder.email);
-   message.textContent=data.message||'Payment code submitted. Your order is awaiting admin approval.';
-  }catch(error){message.textContent=error.message;message.classList.add('error');}
-  finally{submit.disabled=false;submit.textContent='Submit payment code';}
+   const response=await fetch('/api/orders/'+encodeURIComponent(currentOrder.order)+'/stk-push',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:currentOrder.email})});
+   const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not send the M-Pesa prompt.');
+   stkHelp.textContent=data.message||'Prompt sent. Check your phone and enter your M-Pesa PIN.';
+   stkButton.textContent='Prompt sent';
+  }catch(error){stkHelp.textContent=error.message;stkHelp.classList.add('error');stkButton.disabled=false;stkButton.textContent='Try M-Pesa prompt again ↗';}
  });
  try{
   const params=new URLSearchParams(window.location.search);
