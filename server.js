@@ -38,6 +38,12 @@ async function initializeDatabase() {
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS request_details TEXT NOT NULL DEFAULT '';
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS details_complete BOOLEAN NOT NULL DEFAULT TRUE;
     ALTER TABLE orders ADD COLUMN IF NOT EXISTS phone TEXT NOT NULL DEFAULT '';
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS mpesa_checkout_request_id TEXT NOT NULL DEFAULT '';
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS mpesa_merchant_request_id TEXT NOT NULL DEFAULT '';
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS mpesa_receipt TEXT NOT NULL DEFAULT '';
+    ALTER TABLE orders ADD COLUMN IF NOT EXISTS mpesa_result_code TEXT NOT NULL DEFAULT '';
+    CREATE UNIQUE INDEX IF NOT EXISTS orders_mpesa_checkout_unique ON orders(mpesa_checkout_request_id) WHERE mpesa_checkout_request_id <> '';
+    CREATE UNIQUE INDEX IF NOT EXISTS orders_mpesa_receipt_unique ON orders(mpesa_receipt) WHERE mpesa_receipt <> '';
     ALTER TABLE orders ALTER COLUMN quantity SET DEFAULT 0;
     ALTER TABLE orders ALTER COLUMN amount SET DEFAULT 0;
     CREATE TABLE IF NOT EXISTS admin_audit (
@@ -91,6 +97,104 @@ app.post('/api/preorders', asyncRoute(async (req,res) => {
   [name.trim(),cleanEmail,phoneDigits,platform,service,profile.trim(),quantity,amount]
  );
  res.status(201).json({ok:true,orderId:Number(result.rows[0].id),quantity,amount,status:'Awaiting payment'});
+}));
+
+
+function mpesaSettings() {
+ const required=['MPESA_CONSUMER_KEY','MPESA_CONSUMER_SECRET','MPESA_PASSKEY','MPESA_BUSINESS_SHORTCODE','MPESA_TILL_NUMBER'];
+ const missing=required.filter(key=>!String(process.env[key]||'').trim());
+ const base=String(process.env.PUBLIC_BASE_URL||process.env.RENDER_EXTERNAL_URL||'').trim().replace(/\/$/,'');
+ if(!base.startsWith('https://')) missing.push('PUBLIC_BASE_URL (HTTPS)');
+ return {missing,base,configured:missing.length===0};
+}
+function normalizeMpesaPhone(value) {
+ const digits=String(value||'').replace(/[^0-9]/g,'');
+ if(/^0[17][0-9]{8}$/.test(digits)) return '254'+digits.slice(1);
+ if(/^254[17][0-9]{8}$/.test(digits)) return digits;
+ return '';
+}
+async function mpesaAccessToken() {
+ const key=String(process.env.MPESA_CONSUMER_KEY||'').trim();
+ const secret=String(process.env.MPESA_CONSUMER_SECRET||'').trim();
+ const auth=Buffer.from(key+':'+secret).toString('base64');
+ const response=await fetch('https://api.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials',{headers:{Authorization:'Basic '+auth}});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||!data.access_token) throw new Error('Safaricom authentication failed. Check production Consumer Key and Consumer Secret.');
+ return data.access_token;
+}
+app.get('/api/payment-config',(_req,res)=>{
+ const cfg=mpesaSettings();
+ res.set('Cache-Control','no-store');
+ res.json({mpesaReady:cfg.configured});
+});
+app.post('/api/orders/:id/stk-push',rateLimit({windowMs:15*60*1000,limit:4,standardHeaders:'draft-7',legacyHeaders:false}),asyncRoute(async(req,res)=>{
+ const id=Number(req.params.id),email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'';
+ if(!Number.isSafeInteger(id)||id<1||!/^\\S+@\\S+\\.\\S+$/.test(email)) return res.status(400).json({error:'Enter a valid order number and checkout email.'});
+ const cfg=mpesaSettings();
+ if(!cfg.configured) return res.status(503).json({error:'Automatic M-Pesa is not ready. The business must finish Safaricom Go Live and configure the required Daraja settings.'});
+ const found=await query('SELECT id,email,phone,amount,status,payment_verified,mpesa_checkout_request_id FROM orders WHERE id=$1 AND email=$2',[id,email]);
+ const order=found.rows[0];
+ if(!order) return res.status(404).json({error:'Order not found. Check the order number and email.'});
+ if(Number(order.payment_verified)===1) return res.status(409).json({error:'This order is already paid.'});
+ if(order.status!=='Awaiting payment'||Number(order.amount)<1) return res.status(409).json({error:'This order is not ready for payment.'});
+ if(order.mpesa_checkout_request_id) return res.status(409).json({error:'A payment prompt has already been sent for this order. Check your phone or refresh the order status before retrying.'});
+ const phone=normalizeMpesaPhone(order.phone);
+ if(!phone) return res.status(400).json({error:'The phone number saved with this order is not a valid Kenyan M-Pesa number.'});
+ const timestamp=new Date().toISOString().replace(/[-:TZ.]/g,'').slice(0,14);
+ const shortcode=String(process.env.MPESA_BUSINESS_SHORTCODE).trim();
+ const till=String(process.env.MPESA_TILL_NUMBER).trim();
+ const password=Buffer.from(shortcode+String(process.env.MPESA_PASSKEY).trim()+timestamp).toString('base64');
+ const token=await mpesaAccessToken();
+ const payload={BusinessShortCode:shortcode,Password:password,Timestamp:timestamp,TransactionType:'CustomerBuyGoodsOnline',Amount:Number(order.amount),PartyA:phone,PartyB:till,PhoneNumber:phone,CallBackURL:cfg.base+'/api/mpesa/callback',AccountReference:'RS'+id,TransactionDesc:'Robby Son order '+id};
+ const response=await fetch('https://api.safaricom.co.ke/mpesa/stkpush/v1/processrequest',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload)});
+ const data=await response.json().catch(()=>({}));
+ if(!response.ok||String(data.ResponseCode)!=='0'||!data.CheckoutRequestID) {
+  console.error('Daraja STK request rejected:',JSON.stringify({status:response.status,code:data.errorCode||data.ResponseCode,description:data.errorMessage||data.ResponseDescription}));
+  return res.status(502).json({error:data.errorMessage||data.ResponseDescription||'Safaricom could not start the payment prompt. Please try again later.'});
+ }
+ await query("UPDATE orders SET mpesa_checkout_request_id=$1,mpesa_merchant_request_id=$2,status='Awaiting payment' WHERE id=$3 AND payment_verified=0 AND mpesa_checkout_request_id=''",[data.CheckoutRequestID,String(data.MerchantRequestID||''),id]);
+ await query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[id,'mpesa_stk_sent','Safaricom accepted an STK Push request for KSh '+Number(order.amount)+'.']);
+ res.json({ok:true,message:'M-Pesa prompt sent. Check your phone and enter your M-Pesa PIN to approve the payment.'});
+}));
+app.post('/api/mpesa/callback',asyncRoute(async(req,res)=>{
+ const callback=req.body?.Body?.stkCallback;
+ if(!callback?.CheckoutRequestID) return res.status(400).json({ResultCode:1,ResultDesc:'Invalid callback'});
+ const checkout=String(callback.CheckoutRequestID);
+ const found=await query('SELECT id,amount,phone,payment_verified FROM orders WHERE mpesa_checkout_request_id=$1',[checkout]);
+ const order=found.rows[0];
+ if(!order) return res.json({ResultCode:0,ResultDesc:'Callback received'});
+ if(Number(order.payment_verified)===1) return res.json({ResultCode:0,ResultDesc:'Already processed'});
+ const resultCode=String(callback.ResultCode);
+ if(resultCode!=='0') {
+  await query("UPDATE orders SET mpesa_result_code=$1,mpesa_checkout_request_id='' WHERE id=$2 AND payment_verified=0",[resultCode,order.id]);
+  await query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[order.id,'mpesa_payment_failed','Safaricom payment was not completed. Result code: '+resultCode]);
+  return res.json({ResultCode:0,ResultDesc:'Failure callback recorded'});
+ }
+ const items=callback.CallbackMetadata?.Item||[];
+ const meta={};
+ for(const item of items) if(item?.Name) meta[item.Name]=item.Value;
+ const amount=Number(meta.Amount),receipt=String(meta.MpesaReceiptNumber||'').trim().toUpperCase(),paidPhone=String(meta.PhoneNumber||'');
+ const expectedPhone=normalizeMpesaPhone(order.phone);
+ if(!receipt||!Number.isFinite(amount)||amount!==Number(order.amount)||paidPhone!==expectedPhone) {
+  await query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[order.id,'mpesa_callback_mismatch','Successful callback did not match expected amount/phone. Manual review required.']);
+  return res.json({ResultCode:0,ResultDesc:'Callback received for manual review'});
+ }
+ const client=await pool.connect();
+ try {
+  await client.query('BEGIN');
+  const locked=await client.query('SELECT payment_verified FROM orders WHERE id=$1 FOR UPDATE',[order.id]);
+  if(Number(locked.rows[0]?.payment_verified)!==1) {
+   const duplicate=await client.query('SELECT id FROM orders WHERE mpesa_receipt=$1 AND id<>$2 LIMIT 1',[receipt,order.id]);
+   if(duplicate.rowCount) throw new Error('Duplicate M-Pesa receipt detected');
+   await client.query("UPDATE orders SET payment_verified=1,payment_verified_at=CURRENT_TIMESTAMP,status='Payment received',mpesa_receipt=$1,mpesa_result_code='0',payment_code=$1 WHERE id=$2",[receipt,order.id]);
+   await client.query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[order.id,'mpesa_payment_verified','Safaricom callback verified receipt '+receipt+' for KSh '+amount+'.']);
+  }
+  await client.query('COMMIT');
+ } catch(error) {
+  await client.query('ROLLBACK');
+  console.error('M-Pesa callback processing error:',error.message);
+ } finally { client.release(); }
+ res.json({ResultCode:0,ResultDesc:'Callback processed'});
 }));
 
 app.post('/api/orders', asyncRoute(async (req,res) => {
