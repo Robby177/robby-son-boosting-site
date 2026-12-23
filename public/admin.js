@@ -181,13 +181,21 @@
         save.disabled = true;
         save.textContent = 'Saving…';
         try {
-          await api('/api/admin/orders/' + encodeURIComponent(order.id),{
+          const requestedStatus=select.value;
+          const saved=await api('/api/admin/orders/' + encodeURIComponent(order.id),{
             method:'PATCH',
             headers:{'Content-Type':'application/json'},
-            body:JSON.stringify({status:select.value,amount:Number(quoteInput.value)})
+            body:JSON.stringify({status:requestedStatus,amount:Number(quoteInput.value)})
           });
-          say(adminMsg,'Order #' + order.id + ' quote/status saved.');
+          if (!saved.ok || !saved.order || saved.order.status!==requestedStatus) {
+            throw new Error('The server did not confirm that Order #' + order.id + ' was saved as ' + requestedStatus + '.');
+          }
           await refreshData(false);
+          const refreshed=allOrders.find(item=>Number(item.id)===Number(order.id));
+          if (!refreshed || refreshed.status!==requestedStatus) {
+            throw new Error('The server accepted the change, but the refreshed order still shows ' + (refreshed?.status || 'an unknown status') + '. Please refresh and contact support.');
+          }
+          say(adminMsg,saved.message || ('Order #' + order.id + ' saved as ' + requestedStatus + '.'));
         } catch (error) {
           say(adminMsg,error.message,true);
         } finally {
