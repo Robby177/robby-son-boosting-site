@@ -61,6 +61,17 @@
  }
  window.addEventListener('appinstalled',()=>{
   if(installButton)installButton.textContent='App installed';
+  let installationId='';
+  try {
+   installationId=localStorage.getItem('robbySonInstallId')||'';
+   if(!installationId) {
+    installationId=(crypto.randomUUID?crypto.randomUUID():('rs-'+Date.now()+'-'+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)));
+    localStorage.setItem('robbySonInstallId',installationId);
+   }
+  } catch (_) {
+   installationId='rs-'+Date.now()+'-'+Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2);
+  }
+  fetch('/api/app-installed',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({installationId}),keepalive:true}).catch(()=>{});
  });
  if('serviceWorker' in navigator){
   window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(()=>{}));
