@@ -20,8 +20,9 @@
     $('payment-instructions').textContent='Your order is saved. Pay KSh '+Number(data.amount).toLocaleString('en-KE')+' securely using the M-Pesa prompt sent to your phone.';
     const cfg=await fetch('/api/payment-config',{cache:'no-store'}).then(r=>r.json()).catch(()=>({mpesaReady:false}));
     stkButton.hidden=!cfg.mpesaReady;
-    stkButton.disabled=false;
-    stkHelp.textContent=cfg.mpesaReady?'Tap below to request an M-Pesa PIN prompt on the phone number you entered at checkout.':'Automatic M-Pesa is being configured. Please contact the business before making a manual payment.';
+    stkButton.disabled=!cfg.mpesaReady||Boolean(data.mpesaPromptPending);
+    stkButton.textContent=data.mpesaPromptPending?'M-Pesa prompt already sent':'1. Send M-Pesa prompt ↗';
+    stkHelp.textContent=data.mpesaPromptPending?'A prompt has already been requested for this order. Check your phone, then use button 2 to refresh the payment status.':cfg.mpesaReady?'Tap button 1 to request an M-Pesa PIN prompt on the phone number you entered at checkout.':'Automatic M-Pesa is being configured. Please contact the business before making a manual payment.';
     paymentPanel.hidden=false;
    }else{
     paymentPanel.hidden=true;
@@ -47,7 +48,8 @@
    const response=await fetch('/api/orders/'+encodeURIComponent(currentOrder.order)+'/stk-push',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:currentOrder.email})});
    const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not send the M-Pesa prompt.');
    stkHelp.textContent=data.message||'Prompt sent. Check your phone and enter your M-Pesa PIN.';
-   stkButton.textContent='1. Send M-Pesa prompt ↗';
+   stkButton.textContent='M-Pesa prompt already sent';
+   stkButton.disabled=true;
   }catch(error){stkHelp.textContent=error.message;stkHelp.classList.add('error');stkButton.disabled=false;stkButton.textContent='1. Send M-Pesa prompt again ↗';}
  });
  paymentStatus.addEventListener('click',async()=>{
