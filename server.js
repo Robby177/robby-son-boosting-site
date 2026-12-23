@@ -72,7 +72,8 @@ app.use(express.json({ limit: '20kb' }));
 app.get(['/admin', '/admin/'], (_req, res) => { res.set('Cache-Control', 'no-store'); res.sendFile(path.join(__dirname, 'public', 'admin.html')); });
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/api/orders', rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: 'draft-7', legacyHeaders: false }));
-app.use('/api/preorders', rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: 'draft-7', legacyHeaders: false }));
+// Allow legitimate customers sharing a mobile-carrier or public Wi-Fi IP to place orders.
+app.use('/api/preorders', rateLimit({ windowMs: 15 * 60 * 1000, limit: 40, standardHeaders: 'draft-7', legacyHeaders: false }));
 
 const services = {
  'TikTok': ['Likes','Followers','Views'],
