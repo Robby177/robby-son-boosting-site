@@ -142,3 +142,64 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--accent);outline-off
 @media(prefers-reduced-motion:reduce){
  *,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}
 }
+
+
+/* 2026 visual refinement: clearer hierarchy, touch targets and responsive polish */
+:root{--bg:#0b1020;--panel:#141d34;--ink:#f7f9ff;--muted:#aab5cc;--accent:#c4f477;--line:#ffffff1b;--surface:#18233c}
+html{scroll-padding-top:24px}
+body{background:radial-gradient(ellipse at 78% 5%,#283a5b55 0,transparent 34%),var(--bg);letter-spacing:.005em}
+.top{position:relative;z-index:5}
+.brand{letter-spacing:1.7px}
+.brandmark{box-shadow:0 7px 22px #c4f47728}
+.top nav a,.navcta,.button,.install-action,.price-card{transition:transform .18s ease,border-color .18s ease,background .18s ease,box-shadow .18s ease}
+.top nav a:hover,.navcta:hover{color:var(--accent)}
+.navcta:hover,.button:hover,.install-action:hover{transform:translateY(-2px)}
+.hero{min-height:610px}
+.hero h1{line-height:1.02}
+.hero-copy{position:relative;z-index:2}
+.lead{max-width:520px}
+.hero-art{isolation:isolate}
+.social-card{backdrop-filter:blur(12px)}
+.platform-strip{background:#ffffff03}
+.section{padding-top:120px;padding-bottom:120px}
+.service{position:relative;overflow:hidden;transition:transform .2s ease,border-color .2s ease,box-shadow .2s ease}
+.service:hover{transform:translateY(-5px);border-color:#c4f47770;box-shadow:0 20px 50px #0003}
+.service.featured{box-shadow:inset 0 1px #c4f47718}
+.service-icon{width:48px;height:48px}
+.steps>div{transition:border-color .2s ease}
+.steps>div:hover{border-color:var(--accent)}
+.order-section form{box-shadow:0 24px 70px #0003;background:linear-gradient(145deg,#182440,#121a30)}
+input,select{min-height:47px;border-radius:9px;transition:border-color .18s ease,box-shadow .18s ease}
+input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 3px #c4f47720}
+.button{min-height:48px}
+.button:focus-visible,.install-action:focus-visible,.price-card:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.submit{min-height:54px;font-size:14px}
+.form-message.error{color:#ff9caa}
+.home-price-panel,.install-banner{box-shadow:0 14px 36px #0002}
+.price-card{min-height:46px;border-radius:10px}
+.price-card:hover{border-color:var(--accent);transform:translateY(-2px)}
+.price-card.selected{box-shadow:0 0 0 2px var(--accent) inset}
+footer{gap:18px}
+@media(max-width:760px){
+ .top{padding-inline:18px}
+ .hero{min-height:0;padding:58px 20px 35px}
+ .hero h1{font-size:clamp(49px,13vw,68px);letter-spacing:-3px}
+ .hero-art{height:285px}
+ .section,.how,.order-section{padding:78px 20px}
+ .section h2,.how h2,.order-section h2{font-size:clamp(40px,10vw,52px)}
+ .service-grid{gap:13px}
+ .service{padding:23px}
+ .steps{gap:22px}
+ .order-section{gap:25px}
+ .order-section form{padding:20px}
+ footer{padding:22px 20px}
+}
+@media(max-width:420px){
+ .hero{padding-top:48px}
+ .hero-art{height:255px}
+ .platform-strip{padding-inline:18px}
+ .steps{grid-template-columns:1fr}
+ .home-price-panel{margin-inline:12px}
+ .install-banner{margin-inline:12px}
+}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{transition:none!important;animation:none!important}}
