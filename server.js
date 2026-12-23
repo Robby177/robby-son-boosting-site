@@ -129,7 +129,7 @@ app.get('/api/payment-config',(_req,res)=>{
 });
 app.post('/api/orders/:id/stk-push',rateLimit({windowMs:15*60*1000,limit:4,standardHeaders:'draft-7',legacyHeaders:false}),asyncRoute(async(req,res)=>{
  const id=Number(req.params.id),email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'';
- if(!Number.isSafeInteger(id)||id<1||!/^\\S+@\\S+\\.\\S+$/.test(email)) return res.status(400).json({error:'Enter a valid order number and checkout email.'});
+ if(!Number.isSafeInteger(id)||id<1||!/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({error:'Enter a valid order number and checkout email.'});
  const cfg=mpesaSettings();
  if(!cfg.configured) return res.status(503).json({error:'Automatic M-Pesa is not ready. The business must finish Safaricom Go Live and configure the required Daraja settings.'});
  const found=await query('SELECT id,email,phone,amount,status,payment_verified,mpesa_checkout_request_id FROM orders WHERE id=$1 AND email=$2',[id,email]);
