@@ -1,6 +1,6 @@
 (() => {
  'use strict';
- const form=document.querySelector('#track-form'),message=document.querySelector('#track-message'),result=document.querySelector('#track-result'),button=document.querySelector('#track-submit'),stkButton=document.querySelector('#stk-submit'),stkHelp=document.querySelector('#stk-help');
+ const form=document.querySelector('#track-form'),message=document.querySelector('#track-message'),result=document.querySelector('#track-result'),button=document.querySelector('#track-submit'),stkButton=document.querySelector('#stk-submit'),stkHelp=document.querySelector('#stk-help'),paymentStatus=document.querySelector('#payment-status');
  const $=id=>document.getElementById(id);let currentOrder=null;
  async function loadOrder(order,email){
   result.hidden=true;message.classList.remove('error');
@@ -37,7 +37,7 @@
     else message.textContent='Your order details are saved. Complete payment to finish checkout.';
    }
   }catch(error){message.textContent=error.message||'A network error occurred. Please try again.';message.classList.add('error');}
-  finally{button.disabled=false;button.textContent='Check order status ↗';}
+  finally{button.disabled=false;button.textContent='Find order details ↗';}
  }
  form.addEventListener('submit',event=>{event.preventDefault();loadOrder(String($('order').value).trim(),$('email').value.trim());});
  stkButton.addEventListener('click',async()=>{
@@ -47,8 +47,14 @@
    const response=await fetch('/api/orders/'+encodeURIComponent(currentOrder.order)+'/stk-push',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:currentOrder.email})});
    const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not send the M-Pesa prompt.');
    stkHelp.textContent=data.message||'Prompt sent. Check your phone and enter your M-Pesa PIN.';
-   stkButton.textContent='Prompt sent';
-  }catch(error){stkHelp.textContent=error.message;stkHelp.classList.add('error');stkButton.disabled=false;stkButton.textContent='Try M-Pesa prompt again ↗';}
+   stkButton.textContent='1. Send M-Pesa prompt ↗';
+  }catch(error){stkHelp.textContent=error.message;stkHelp.classList.add('error');stkButton.disabled=false;stkButton.textContent='1. Send M-Pesa prompt again ↗';}
+ });
+ paymentStatus.addEventListener('click',async()=>{
+  if(!currentOrder)return;
+  paymentStatus.disabled=true;paymentStatus.textContent='Checking payment status…';
+  await loadOrder(currentOrder.order,currentOrder.email);
+  paymentStatus.disabled=false;paymentStatus.textContent='2. Check payment status ↻';
  });
  try{
   const params=new URLSearchParams(window.location.search);
