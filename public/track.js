@@ -14,6 +14,16 @@
    $('r-platform').textContent=data.platform;$('r-service').textContent=data.service;
    $('r-amount').textContent='KSh '+Number(data.amount).toLocaleString('en-KE');
    $('r-date').textContent=new Date(data.createdAt).toLocaleString();
+   const deliveryPanel=$('delivery-panel');
+   if(data.paymentVerified&&data.paymentVerifiedAt){
+    const paidAt=new Date(data.paymentVerifiedAt);
+    const start=new Date(paidAt);start.setDate(start.getDate()+2);
+    const end=new Date(paidAt);end.setDate(end.getDate()+3);
+    const fmt=d=>d.toLocaleDateString('en-KE',{day:'numeric',month:'short',year:'numeric'});
+    $('delivery-window').textContent=fmt(start)+' – '+fmt(end);
+    deliveryPanel.hidden=false;
+   }else{deliveryPanel.hidden=true;}
+
    $('r-status').textContent=data.status;$('r-status').className='status'+(data.status==='Completed'?' done':data.status==='Rejected'?' rejected':'');
    const paymentPanel=$('payment-panel');
    if(data.status==='Awaiting payment'&&!data.paymentVerified){
@@ -30,9 +40,9 @@
    result.hidden=false;
    if(!(data.status==='Awaiting payment'&&data.paymentCodeSubmitted)){
     if(data.status==='Awaiting approval')message.textContent='Your payment code has been submitted. Your order is awaiting admin payment verification and approval.';
-    else if(data.status==='Payment received')message.textContent='Payment verified and order approved. Your order is ready for processing.';
-    else if(data.status==='In progress')message.textContent='Your organic promotion is in progress. We will update you on the work carried out and mark the order complete only after that work is delivered.';
-    else if(data.status==='Completed')message.textContent='Your organic promotion work has been marked completed by the service team.';
+    else if(data.status==='Payment received')message.textContent='Payment received successfully. Your service will be provided within 2–3 days after payment confirmation.';
+    else if(data.status==='In progress')message.textContent='Your service is in progress. Delivery is expected within 2–3 days after payment confirmation.';
+    else if(data.status==='Completed')message.textContent='Your service has been delivered. Thank you for choosing Robby Son.';
     else if(data.status==='Rejected')message.textContent='This order was not accepted. Please contact the business for the next steps.';
     else if(data.status==='Awaiting review')message.textContent='Your order is awaiting review.';
     else message.textContent='Your order details are saved. Complete payment to finish checkout.';
