@@ -223,11 +223,11 @@ app.get('/api/track', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardH
  if (!Number.isSafeInteger(orderId) || orderId < 1 || !/^\S+@\S+\.\S+$/.test(email)) {
    return res.status(400).json({error:'Enter a valid order number and checkout email.'});
  }
- const result = await query('SELECT id,email,platform,service,quantity,amount,status,created_at,payment_verified_at,request_details,details_complete,payment_verified,payment_code FROM orders WHERE id=$1 AND email=$2',[orderId,email]);
+ const result = await query('SELECT id,email,platform,service,quantity,amount,status,created_at,payment_verified_at,request_details,details_complete,payment_verified,payment_code,mpesa_checkout_request_id FROM orders WHERE id=$1 AND email=$2',[orderId,email]);
  const order = result.rows[0];
  if (!order) return res.status(404).json({error:'We could not find an order matching those details. Check the order number and email.'});
  res.set('Cache-Control','no-store');
- res.json({orderNumber:Number(order.id),platform:order.platform,service:order.service,goal:order.request_details,amount:Number(order.amount||0),status:order.status,createdAt:order.created_at,quoted:Boolean(Number(order.amount)>0),paymentVerified:Boolean(order.payment_verified),detailsComplete:Boolean(order.details_complete),paymentCodeSubmitted:Boolean(String(order.payment_code||'').trim()),paymentNumber:order.status==='Awaiting payment'?String(process.env.POCHI_PAYMENT_NUMBER||'').trim()||null:null});
+ res.json({orderNumber:Number(order.id),platform:order.platform,service:order.service,goal:order.request_details,amount:Number(order.amount||0),status:order.status,createdAt:order.created_at,quoted:Boolean(Number(order.amount)>0),paymentVerified:Boolean(order.payment_verified),mpesaPromptPending:Boolean(String(order.mpesa_checkout_request_id||'').trim()),detailsComplete:Boolean(order.details_complete),paymentCodeSubmitted:Boolean(String(order.payment_code||'').trim()),paymentNumber:order.status==='Awaiting payment'?String(process.env.POCHI_PAYMENT_NUMBER||'').trim()||null:null});
 }));
 
 const SESSION_TTL_MS = 8 * 60 * 60 * 1000;
