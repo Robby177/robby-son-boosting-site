@@ -137,6 +137,7 @@ app.post('/api/orders/:id/stk-push',rateLimit({windowMs:15*60*1000,limit:4,stand
  if(!order) return res.status(404).json({error:'Order not found. Check the order number and email.'});
  if(Number(order.payment_verified)===1) return res.status(409).json({error:'This order is already paid.'});
  if(order.status!=='Awaiting payment'||Number(order.amount)<1) return res.status(409).json({error:'This order is not ready for payment.'});
+ if(Number(order.amount)>250000) return res.status(409).json({error:'This order exceeds Safaricom’s KSh 250,000 M-Pesa Express transaction limit. Please split it into smaller orders.'});
  if(order.mpesa_checkout_request_id) return res.status(409).json({error:'A payment prompt has already been sent for this order. Check your phone or refresh the order status before retrying.'});
  const phone=normalizeMpesaPhone(order.phone);
  if(!phone) return res.status(400).json({error:'The phone number saved with this order is not a valid Kenyan M-Pesa number.'});
