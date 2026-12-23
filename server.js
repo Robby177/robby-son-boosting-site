@@ -147,7 +147,7 @@ app.post('/api/orders/:id/stk-push',rateLimit({windowMs:15*60*1000,limit:4,stand
  const till=String(process.env.MPESA_TILL_NUMBER).trim();
  const password=Buffer.from(shortcode+String(process.env.MPESA_PASSKEY).trim()+timestamp).toString('base64');
  const token=await mpesaAccessToken();
- const payload={BusinessShortCode:shortcode,Password:password,Timestamp:timestamp,TransactionType:'CustomerBuyGoodsOnline',Amount:Number(order.amount),PartyA:phone,PartyB:till,PhoneNumber:phone,CallBackURL:cfg.base+'/api/mpesa/callback',AccountReference:'RS'+id,TransactionDesc:'Robby Son order '+id};
+ const payload={BusinessShortCode:shortcode,Password:password,Timestamp:timestamp,TransactionType:'CustomerBuyGoodsOnline',Amount:Number(order.amount),PartyA:phone,PartyB:till,PhoneNumber:phone,CallBackURL:cfg.base+'/api/mpesa/callback',AccountReference:'RS'+id,TransactionDesc:'Payment'};
  const response=await fetch('https://api.safaricom.co.ke/mpesa/stkpush/v1/processrequest',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify(payload)});
  const data=await response.json().catch(()=>({}));
  if(!response.ok||String(data.ResponseCode)!=='0'||!data.CheckoutRequestID) {
