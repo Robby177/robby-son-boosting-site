@@ -4,6 +4,7 @@
   let allOrders = [];
   let allCustomers = [];
   let latestOrderId = 0;
+  let latestInstallId = 0;
   let pollHandle = null;
   const $ = selector => document.querySelector(selector);
   const login = $('#login');
@@ -237,13 +238,23 @@
   }
   async function refreshData(showMessage = true) {
     if (showMessage) say(adminMsg,'Refreshing dashboard…');
-    const [summary,orders,customers] = await Promise.all([
+    const [summary,orders,customers,installData] = await Promise.all([
       api('/api/admin/summary'),
       api('/api/admin/orders?limit=300'),
-      api('/api/admin/customers')
+      api('/api/admin/customers'),
+      api('/api/admin/app-installs')
     ]);
-    if (!Array.isArray(orders) || !Array.isArray(customers)) throw new Error('The server returned an unexpected dashboard response.');
+    if (!Array.isArray(orders) || !Array.isArray(customers) || !Array.isArray(installData.installs)) throw new Error('The server returned an unexpected dashboard response.');
     const currentLatest = updateSummary(summary);
+    const newestInstall = installData.installs.reduce((max,item)=>Math.max(max,Number(item.id)||0),0);
+    if (latestInstallId && newestInstall > latestInstallId) {
+      const added = newestInstall - latestInstallId;
+      $('#notification').textContent = 'New app installation: ' + added + (added === 1 ? ' successful install' : ' successful installs') + ' detected. Total installs: ' + installData.total + '.';
+      if ('Notification' in window && Notification.permission === 'granted') {
+        try { new Notification('Robby Son: app installed',{body:added + ' new successful app installation(s). Total: ' + installData.total + '.'}); } catch (_) {}
+      }
+    }
+    latestInstallId = Math.max(latestInstallId,newestInstall);
     if (latestOrderId && currentLatest > latestOrderId) {
       const added = currentLatest - latestOrderId;
       $('#notification').textContent = 'New order notification: ' + added + (added === 1 ? ' new order has' : ' new orders have') + ' arrived. Review the Orders tab.';
@@ -277,6 +288,7 @@
       if (!result.token) throw new Error('Login response did not include a session token.');
       token = result.token;
       latestOrderId = 0;
+      latestInstallId = 0;
       await refreshData(false);
       login.hidden = true;
       dashboard.hidden = false;
