@@ -19,3 +19,13 @@ services:
         generateValue: true
       - key: DATABASE_URL
         sync: false
+      - key: MPESA_CONSUMER_KEY
+        sync: false
+      - key: MPESA_CONSUMER_SECRET
+        sync: false
+      - key: MPESA_PASSKEY
+        sync: false
+      - key: MPESA_BUSINESS_SHORTCODE
+        sync: false
+      - key: MPESA_TILL_NUMBER
+        value: '7555904'
