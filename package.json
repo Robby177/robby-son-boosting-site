@@ -6,7 +6,7 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "check": "node --check server.js && node --check public/app.js && node --check public/admin.js && node --check public/admin-install.js && node --check public/track.js",
+    "check": "node --check server.js && node --check public/app.js && node --check public/admin.js && node --check public/admin-install.js && node --check public/track.js && node --check public/game.js",
     "prestart": "npm run check"
   },
   "engines": {
