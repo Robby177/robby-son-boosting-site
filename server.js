@@ -186,9 +186,15 @@ app.post('/api/mpesa/callback',asyncRoute(async(req,res)=>{
  if(Number(order.payment_verified)===1) return res.json({ResultCode:0,ResultDesc:'Already processed'});
  const resultCode=String(callback.ResultCode);
  if(resultCode!=='0') {
-  await query("UPDATE orders SET mpesa_result_code=$1,mpesa_checkout_request_id='',mpesa_prompt_started_at=NULL WHERE id=$2 AND payment_verified=0",[resultCode,order.id]);
-  await query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[order.id,'mpesa_payment_failed','Safaricom payment was not completed. Result code: '+resultCode]);
-  return res.json({ResultCode:0,ResultDesc:'Failure callback recorded'});
+  // Daraja callbacks are public; verify a failed result with Safaricom before releasing the prompt lock.
+  const failureCheck=await mpesaQueryStatus(checkout).catch(error=>({responseCode:'',resultCode:'',description:error.message||'Safaricom status verification was unavailable.'}));
+  if(failureCheck.responseCode!=='0'||!failureCheck.resultCode||failureCheck.resultCode==='0') {
+   await query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[order.id,'mpesa_callback_unverified_failure','A failure callback was received but Safaricom status did not confirm it. The payment request remains locked for safety.']);
+   return res.json({ResultCode:0,ResultDesc:'Failure callback retained for verification'});
+  }
+  await query("UPDATE orders SET mpesa_result_code=$1,mpesa_checkout_request_id='',mpesa_prompt_started_at=NULL WHERE id=$2 AND payment_verified=0 AND mpesa_checkout_request_id=$3",[resultCode,order.id,checkout]);
+  await query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[order.id,'mpesa_payment_failed','Safaricom status query confirmed the failed payment. Result code: '+failureCheck.resultCode]);
+  return res.json({ResultCode:0,ResultDesc:'Failure callback verified and recorded'});
  }
  const items=callback.CallbackMetadata?.Item||[];
  const meta={};
@@ -396,14 +402,25 @@ app.post('/api/orders/:id/details',rateLimit({windowMs:15*60*1000,limit:5,standa
  const goal=typeof req.body?.goal==='string'?req.body.goal.trim():'';
  if(!Number.isSafeInteger(id)||id<1||!/^\S+@\S+\.\S+$/.test(email)||!profile||profile.length>300||!validPublicUrl(profile)||!goal||goal.length>1000)
   return res.status(400).json({error:'Enter a valid public profile/page link and order details.'});
- const found=await query('SELECT id,status,payment_verified,details_complete FROM orders WHERE id=$1 AND email=$2',[id,email]);
- const order=found.rows[0];
- if(!order)return res.status(404).json({error:'We could not find an order matching those details.'});
- if(!order.payment_verified||order.status!=='Payment received')return res.status(409).json({error:'Your payment must be verified before submitting order details.'});
- if(order.details_complete)return res.status(409).json({error:'Your order details have already been submitted.'});
- await query('UPDATE orders SET profile=$1,request_details=$2,details_complete=TRUE WHERE id=$3',[profile,goal,id]);
- await query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[id,'details_submitted','Customer submitted the post-payment order details.']);
- res.json({ok:true,message:'Your order details have been submitted. We will review them and update your order status.'});
+ const client=await pool.connect();
+ try {
+  await client.query('BEGIN');
+  const saved=await client.query("UPDATE orders SET profile=$1,request_details=$2,details_complete=TRUE WHERE id=$3 AND email=$4 AND payment_verified=1 AND status='Payment received' AND details_complete=FALSE RETURNING id",[profile,goal,id,email]);
+  if(!saved.rowCount) {
+   const check=await client.query('SELECT payment_verified,status,details_complete FROM orders WHERE id=$1 AND email=$2',[id,email]);
+   await client.query('ROLLBACK');
+   if(!check.rowCount)return res.status(404).json({error:'We could not find an order matching those details.'});
+   if(Number(check.rows[0].payment_verified)!==1||check.rows[0].status!=='Payment received')return res.status(409).json({error:'Your payment must be verified before submitting order details.'});
+   return res.status(409).json({error:'Your order details have already been submitted.'});
+  }
+  await client.query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[id,'details_submitted','Customer submitted the post-payment order details.']);
+  await client.query('COMMIT');
+  res.set('Cache-Control','no-store');
+  res.json({ok:true,message:'Your order details have been submitted. We will review them and update your order status.'});
+ } catch(error) {
+  try { await client.query('ROLLBACK'); } catch (_) {}
+  throw error;
+ } finally { client.release(); }
 }));
 
 app.post('/api/admin/orders/:id/verify-payment',requireAdmin,asyncRoute(async (req,res) => {
