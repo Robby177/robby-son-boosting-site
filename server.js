@@ -28,6 +28,9 @@ function rateLimit({windowMs,limit}) {
   next();
  });
 }
+function trackingTokenHash(token){return crypto.createHash('sha256').update(token).digest('hex');}
+function newTrackingToken(){return crypto.randomBytes(32).toString('hex');}
+function safeTokenMatches(hash,token){return /^[a-f0-9]{64}$/.test(String(token||'')) && crypto.timingSafeEqual(Buffer.from(hash),Buffer.from(trackingTokenHash(token)));}
 function base32Decode(value){const a='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits=0,buf=0,out=[];for(const ch of String(value||'').replace(/=+$/,'').toUpperCase()){const v=a.indexOf(ch);if(v<0)throw new Error('Invalid TOTP secret');buf=(buf<<5)|v;bits+=5;if(bits>=8){out.push((buf>>(bits-8))&255);bits-=8;}}return Buffer.from(out);}
 function validTotp(code){
  const secret=String(process.env.ADMIN_TOTP_SECRET||'').trim();if(!secret||!/^[0-9]{6}$/.test(String(code||'')))return false;
@@ -102,12 +105,9 @@ app.post('/api/preorders', asyncRoute(async (req,res) => {
      name.trim().length > 80 || email.trim().length > 120 || profile.trim().length > 300 || !validPublicUrl(profile.trim())) {
   return res.status(400).json({error:'Please enter your name, valid email, Kenyan mobile number, platform, service and public post or video link.'});
  }
- const cleanEmail=email.trim().toLowerCase();
- const result=await query(
-  "INSERT INTO orders (name,email,phone,platform,service,profile,quantity,amount,payment_code,status,suspicious,suspicious_reason,request_details,details_complete) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'','Awaiting payment',0,'','',TRUE) RETURNING id",
-  [name.trim(),cleanEmail,phoneDigits,platform,service,profile.trim(),quantity,amount]
- );
- res.status(201).json({ok:true,orderId:Number(result.rows[0].id),quantity,amount,status:'Awaiting payment'});
+ const cleanEmail=email.trim().toLowerCase(),trackingToken=newTrackingToken();
+ const result=await query("INSERT INTO orders (name,email,phone,platform,service,profile,quantity,amount,payment_code,status,suspicious,suspicious_reason,request_details,details_complete,tracking_token_hash) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'','Awaiting payment',0,'','',TRUE,$9) RETURNING id",[name.trim(),cleanEmail,phoneDigits,platform,service,profile.trim(),quantity,amount,trackingTokenHash(trackingToken)]);
+ res.status(201).json({ok:true,orderId:Number(result.rows[0].id),trackingToken,quantity,amount,status:'Awaiting payment'});
 }));
 
 
@@ -254,25 +254,27 @@ app.post('/api/orders', asyncRoute(async (req,res) => {
      !validPublicUrl(profile.trim())) {
   return res.status(400).json({error:'Please check your name, email, platform, service, growth goal and public profile link.'});
  }
- const cleanEmail=email.trim().toLowerCase(),cleanProfile=profile.trim();
+ const cleanEmail=email.trim().toLowerCase(),cleanProfile=profile.trim(),trackingToken=newTrackingToken();
  const duplicate=await query("SELECT id FROM orders WHERE email=$1 AND profile=$2 AND created_at >= NOW() - INTERVAL '1 day' LIMIT 1",[cleanEmail,cleanProfile]);
  const reasons=duplicate.rowCount ? ['Similar request from this email and profile within 24 hours'] : [];
  const result=await query(
-  "INSERT INTO orders (name,email,platform,service,profile,quantity,amount,payment_code,status,suspicious,suspicious_reason,request_details) VALUES ($1,$2,$3,$4,$5,0,0,'','Awaiting review',$6,$7,$8) RETURNING id",
-  [name.trim(),cleanEmail,platform,service,cleanProfile,reasons.length?1:0,reasons.join('; '),goal.trim()]
+  "INSERT INTO orders (name,email,platform,service,profile,quantity,amount,payment_code,status,suspicious,suspicious_reason,request_details,tracking_token_hash) VALUES ($1,$2,$3,$4,$5,0,0,'','Awaiting review',$6,$7,$8,$9) RETURNING id",
+  [name.trim(),cleanEmail,platform,service,cleanProfile,reasons.length?1:0,reasons.join('; '),goal.trim(),trackingTokenHash(trackingToken)]
  );
- res.status(201).json({ok:true,orderId:Number(result.rows[0].id),amount:0,status:'Awaiting review'});
+ res.status(201).json({ok:true,orderId:Number(result.rows[0].id),trackingToken,amount:0,status:'Awaiting review'});
 }));
 
 app.get('/api/track', rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false }), asyncRoute(async (req,res) => {
  const orderId = Number(req.query.order);
  const email = typeof req.query.email === 'string' ? req.query.email.trim().toLowerCase() : '';
+ const access = typeof req.query.access === 'string' ? req.query.access.trim() : '';
  if (!Number.isSafeInteger(orderId) || orderId < 1 || !/^\S+@\S+\.\S+$/.test(email)) {
    return res.status(400).json({error:'Enter a valid order number and checkout email.'});
  }
- const result = await query('SELECT id,email,platform,service,quantity,amount,status,created_at,payment_verified_at,request_details,details_complete,payment_verified,payment_code,mpesa_checkout_request_id FROM orders WHERE id=$1 AND email=$2',[orderId,email]);
+ const result = await query('SELECT id,email,platform,service,quantity,amount,status,created_at,payment_verified_at,request_details,details_complete,payment_verified,payment_code,mpesa_checkout_request_id,tracking_token_hash FROM orders WHERE id=$1 AND email=$2',[orderId,email]);
  const order = result.rows[0];
  if (!order) return res.status(404).json({error:'We could not find an order matching those details. Check the order number and email.'});
+ if(order.tracking_token_hash && !safeTokenMatches(order.tracking_token_hash,access)) return res.status(403).json({error:'Enter the tracking access code saved when you placed this order.'});
  res.set('Cache-Control','no-store');
  res.json({orderNumber:Number(order.id),platform:order.platform,service:order.service,goal:order.request_details,amount:Number(order.amount||0),status:order.status,createdAt:order.created_at,quoted:Boolean(Number(order.amount)>0),paymentVerified:Boolean(order.payment_verified),paymentVerifiedAt:order.payment_verified_at,mpesaPromptPending:Boolean(String(order.mpesa_checkout_request_id||'').trim()),detailsComplete:Boolean(order.details_complete),paymentCodeSubmitted:Boolean(String(order.payment_code||'').trim()),paymentNumber:order.status==='Awaiting payment'?String(process.env.POCHI_PAYMENT_NUMBER||'').trim()||null:null});
 }));
