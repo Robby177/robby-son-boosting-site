@@ -142,7 +142,7 @@
       const verify = document.createElement('button');
       verify.type = 'button';
       verify.className = 'button primary';
-      verify.textContent = Number(order.payment_verified) === 1 ? 'Payment verified & approved' : 'Verify payment & approve';
+      verify.textContent = Number(order.payment_verified) === 1 ? 'Payment verified & approved' : 'Manually verify & approve';
       verify.disabled = Number(order.payment_verified) === 1 || !order.payment_code;
       verify.title = !order.payment_code ? 'No M-Pesa transaction code supplied' : 'Check the exact payment in Pochi; this also approves the order';
       verify.addEventListener('click', async () => {
@@ -151,7 +151,7 @@
         verify.disabled = true;
         verify.textContent = 'Verifying…';
         try {
-          const result = await api('/api/admin/orders/' + encodeURIComponent(order.id) + '/verify-payment',{method:'POST'});
+          const result = await api('/api/admin/orders/' + encodeURIComponent(order.id) + '/verify-payment',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({confirmManualPayment:true})});
           verify.textContent = 'Payment verified & approved';
           say(adminMsg,result.message || ('Payment for order #' + order.id + ' verified and approved.'));
           try {
