@@ -83,7 +83,7 @@
     <section class="admin-panel login-panel" id="login">
       <h2 style="font:600 20px 'Space Grotesk';margin:0 0 18px">Admin sign in</h2>
       <form id="login-form" autocomplete="on">
-        <label for="password">Admin password<input id="password" type="password" autocomplete="current-password" placeholder="Enter admin password" required></label>
+        <label for="password">Admin password<input id="password" type="password" autocomplete="current-password" placeholder="Enter admin password" required></label><label for="admin-code">Authenticator code<input id="admin-code" type="text" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" placeholder="6-digit code from your authenticator app" required></label>
         <button class="button primary" id="sign-in" type="submit">Sign in ↗</button>
       </form>
       <p class="admin-message" id="login-msg" role="status" aria-live="polite"></p>
