@@ -352,21 +352,29 @@ app.patch('/api/admin/orders/:id',requireAdmin,asyncRoute(async (req,res) => {
  if (!Number.isSafeInteger(id) || id<1) return res.status(400).json({error:'Invalid order ID.'});
  if (!allowed.includes(status)) return res.status(400).json({error:'Invalid status.'});
  if (amount !== undefined && (!Number.isInteger(amount) || amount<0 || amount>10000000)) return res.status(400).json({error:'Quote must be a whole KSh amount between 0 and 10,000,000.'});
- const result=await query('SELECT id,status,payment_verified,amount,details_complete FROM orders WHERE id=$1',[id]);
- const order=result.rows[0];
- if (!order) return res.status(404).json({error:'Order not found.'});
- if (status==='In progress' && !['Payment received','In progress'].includes(order.status)) return res.status(409).json({error:'An order can only move to In progress after payment has been verified.'});
- if (status==='Completed' && !['In progress','Completed'].includes(order.status)) return res.status(409).json({error:'Start the genuine promotion first. An order can only be marked Completed after it has been In progress.'});
- if (status==='Awaiting payment' && order.payment_verified) return res.status(409).json({error:'This order has already been paid and verified; it cannot be moved back to Awaiting payment.'});
- const finalAmount=amount===undefined?Number(order.amount||0):amount;
- if (['Awaiting payment','Payment received','In progress','Completed'].includes(status) && finalAmount<1) return res.status(409).json({error:'Enter and save a quote amount before requesting payment or progressing this order.'});
- if (['Payment received','In progress','Completed'].includes(status) && !order.payment_verified) return res.status(409).json({error:'Verify the customer payment first.'});
- if (['In progress','Completed'].includes(status) && !order.details_complete) return res.status(409).json({error:'Wait for the customer to submit the full order details after payment verification.'});
- const saved=await query('UPDATE orders SET status=$1,amount=$2 WHERE id=$3 RETURNING id,status,amount,payment_verified,details_complete',[status,finalAmount,id]);
- if (!saved.rowCount || saved.rows[0].status!==status) return res.status(500).json({error:'The database did not confirm the requested status change. Please refresh and try again.'});
- await query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[id,'order_updated','Status: '+status+'; quote: KSh '+finalAmount]);
- res.set('Cache-Control','no-store');
- res.json({ok:true,order:{...saved.rows[0],id:Number(saved.rows[0].id)},message:'Order #'+id+' status saved as '+status+'.'});
+ const client=await pool.connect();
+ try {
+  await client.query('BEGIN');
+  const result=await client.query('SELECT id,status,payment_verified,amount,details_complete FROM orders WHERE id=$1 FOR UPDATE',[id]);
+  const order=result.rows[0];
+  if (!order) { await client.query('ROLLBACK'); return res.status(404).json({error:'Order not found.'}); }
+  if (status==='In progress' && !['Payment received','In progress'].includes(order.status)) { await client.query('ROLLBACK'); return res.status(409).json({error:'An order can only move to In progress after payment has been verified.'}); }
+  if (status==='Completed' && !['In progress','Completed'].includes(order.status)) { await client.query('ROLLBACK'); return res.status(409).json({error:'Start the genuine promotion first. An order can only be marked Completed after it has been In progress.'}); }
+  if (status==='Awaiting payment' && order.payment_verified) { await client.query('ROLLBACK'); return res.status(409).json({error:'This order has already been paid and verified; it cannot be moved back to Awaiting payment.'}); }
+  const finalAmount=amount===undefined?Number(order.amount||0):amount;
+  if (['Awaiting payment','Payment received','In progress','Completed'].includes(status) && finalAmount<1) { await client.query('ROLLBACK'); return res.status(409).json({error:'Enter and save a quote amount before requesting payment or progressing this order.'}); }
+  if (['Payment received','In progress','Completed'].includes(status) && !order.payment_verified) { await client.query('ROLLBACK'); return res.status(409).json({error:'Verify the customer payment first.'}); }
+  if (['In progress','Completed'].includes(status) && !order.details_complete) { await client.query('ROLLBACK'); return res.status(409).json({error:'Wait for the customer to submit the full order details after payment verification.'}); }
+  const saved=await client.query('UPDATE orders SET status=$1,amount=$2 WHERE id=$3 RETURNING id,status,amount,payment_verified,details_complete',[status,finalAmount,id]);
+  if (!saved.rowCount || saved.rows[0].status!==status) throw new Error('The database did not confirm the requested status change.');
+  await client.query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[id,'order_updated','Status: '+status+'; quote: KSh '+finalAmount]);
+  await client.query('COMMIT');
+  res.set('Cache-Control','no-store');
+  res.json({ok:true,order:{...saved.rows[0],id:Number(saved.rows[0].id)},message:'Order #'+id+' status saved as '+status+'.'});
+ } catch(error) {
+  try { await client.query('ROLLBACK'); } catch (_) {}
+  throw error;
+ } finally { client.release(); }
 }));
 app.post('/api/orders/:id/payment-code',rateLimit({windowMs:15*60*1000,limit:5,standardHeaders:'draft-7',legacyHeaders:false}),asyncRoute(async(req,res)=>{
  const id=Number(req.params.id),email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'',code=typeof req.body?.paymentCode==='string'?req.body.paymentCode.trim().toUpperCase():'';
