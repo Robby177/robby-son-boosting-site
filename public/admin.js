@@ -51,6 +51,7 @@
     dashboard.hidden = true;
     login.hidden = false;
     $('#password').value = '';
+      $('#admin-code').value = '';
     say(loginMsg, 'Your session expired. Please sign in again.', true);
   }
   function statusClass(status) {
@@ -320,7 +321,7 @@
       const result = await api('/api/admin/login',{
         method:'POST',
         headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({password:$('#password').value})
+        body:JSON.stringify({password:$('#password').value,code:$('#admin-code').value})
       });
       if (!result.token) throw new Error('Login response did not include a session token.');
       token = result.token;
