@@ -7,9 +7,9 @@
   if(!order||!email){message.textContent='Enter both your order number and checkout email.';return;}
   button.disabled=true;button.textContent='Checking…';message.textContent='Looking up your order securely…';
   try{
-   const response=await fetch('/api/track?order='+encodeURIComponent(order)+'&email='+encodeURIComponent(email),{cache:'no-store'});
+   const response=await fetch('/api/track?order='+encodeURIComponent(order)+'&email='+encodeURIComponent(email)+'&access='+encodeURIComponent(String($('access').value||'').trim()),{cache:'no-store'});
    const data=await response.json();if(!response.ok)throw new Error(data.error||'Unable to find this order.');
-   currentOrder={order:data.orderNumber,email};
+   currentOrder={order:data.orderNumber,email,accessToken:String($('access').value||'').trim()};
    $('result-title').textContent='Order #'+data.orderNumber;
    $('r-platform').textContent=data.platform;$('r-service').textContent=data.service;
    $('r-amount').textContent='KSh '+Number(data.amount).toLocaleString('en-KE');
@@ -55,7 +55,7 @@
   if(!currentOrder)return;
   stkButton.disabled=true;stkButton.textContent='Sending prompt…';stkHelp.textContent='Contacting Safaricom securely…';
   try{
-   const response=await fetch('/api/orders/'+encodeURIComponent(currentOrder.order)+'/stk-push',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:currentOrder.email})});
+   const response=await fetch('/api/orders/'+encodeURIComponent(currentOrder.order)+'/stk-push',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email:currentOrder.email,accessToken:currentOrder.accessToken})});
    const data=await response.json();if(!response.ok)throw new Error(data.error||'Could not send the M-Pesa prompt.');
    stkHelp.textContent=data.message||'Prompt sent. Check your phone and enter your M-Pesa PIN.';
    stkButton.textContent='M-Pesa prompt already sent';
@@ -77,6 +77,7 @@
    if(pending?.orderId&&pending?.email){
     $('order').value=String(pending.orderId);
     $('email').value=String(pending.email);
+    $('access').value=String(pending.trackingToken||'');
     try{sessionStorage.removeItem('robbySonPendingTrack');}catch(_){}
     loadOrder(pending.orderId,pending.email);
    }else message.textContent='Your order is ready. Enter the order number and checkout email to continue.';
