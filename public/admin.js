@@ -251,7 +251,7 @@
       const added = newestInstall - latestInstallId;
       $('#notification').textContent = 'New app installation: ' + added + (added === 1 ? ' successful install' : ' successful installs') + ' detected. Total installs: ' + installData.total + '.';
       if ('Notification' in window && Notification.permission === 'granted') {
-        try { new Notification('Robby Son: app installed',{body:added + ' new successful app installation(s). Total: ' + installData.total + '.'}); } catch (_) {}
+        try { new Notification('EFoot KING: app installed',{body:added + ' new successful app installation(s). Total: ' + installData.total + '.'}); } catch (_) {}
       }
     }
     latestInstallId = Math.max(latestInstallId,newestInstall);
@@ -259,7 +259,7 @@
       const added = currentLatest - latestOrderId;
       $('#notification').textContent = 'New order notification: ' + added + (added === 1 ? ' new order has' : ' new orders have') + ' arrived. Review the Orders tab.';
       if ('Notification' in window && Notification.permission === 'granted') {
-        try { new Notification('Robby Son: new order received',{body:added + ' new customer order(s) need review.'}); } catch (_) {}
+        try { new Notification('EFoot KING: new order received',{body:added + ' new customer order(s) need review.'}); } catch (_) {}
       }
     }
     latestOrderId = Math.max(latestOrderId,currentLatest);
