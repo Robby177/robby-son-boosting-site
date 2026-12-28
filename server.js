@@ -22,6 +22,37 @@ const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next))
 app.disable('x-powered-by');
 app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"], fontSrc: ["'self'", "https://fonts.gstatic.com"], imgSrc: ["'self'", "data:"], scriptSrc: ["'self'"] } } }));
 app.use(express.json({ limit: '20kb' }));
+
+// Maintenance mode is stored in PostgreSQL so it survives restarts and deploys.
+const maintenanceCache = { enabled: false, checkedAt: 0 };
+async function readMaintenanceMode(force = false) {
+ if (force || Date.now() - maintenanceCache.checkedAt > 1500) {
+  const result = await query("SELECT value FROM site_settings WHERE key='maintenance_mode' LIMIT 1");
+  maintenanceCache.enabled = result.rows[0]?.value === 'true';
+  maintenanceCache.checkedAt = Date.now();
+ }
+ return maintenanceCache.enabled;
+}
+async function initializeSiteSettings() {
+ await query("CREATE TABLE IF NOT EXISTS site_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+ await query("INSERT INTO site_settings (key,value) VALUES ('maintenance_mode','false') ON CONFLICT (key) DO NOTHING");
+}
+app.use(asyncRoute(async (req, res, next) => {
+ const pathName = req.path;
+ const allowed = pathName === '/admin' || pathName === '/admin/' ||
+  pathName === '/admin.js' || pathName === '/admin-install.js' ||
+  pathName === '/admin.webmanifest' || pathName === '/styles.css' ||
+  pathName.startsWith('/icons/') || pathName === '/health' ||
+  pathName.startsWith('/api/admin/') || pathName === '/api/mpesa/callback';
+ if (allowed || !(await readMaintenanceMode())) return next();
+ res.set('Cache-Control', 'no-store, max-age=0');
+ res.set('Retry-After', '300');
+ if (pathName.startsWith('/api/')) {
+  return res.status(503).json({ maintenance: true, error: 'EFoot KING is temporarily undergoing maintenance. Please try again shortly.' });
+ }
+ const html = '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#10152a"><title>Maintenance underway | EFoot KING</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:24px;background:#10152a;color:#f5f7ff;font:16px Arial,sans-serif}.panel{max-width:560px;padding:42px 30px;text-align:center;background:#1a2340;border:1px solid #ffffff24;border-radius:22px;box-shadow:0 24px 70px #0005}.mark{display:inline-grid;place-items:center;width:64px;height:64px;border-radius:18px;background:#b8f36b;color:#10152a;font-weight:900;font-size:24px}.eyebrow{margin:25px 0 10px;color:#b8f36b;font-size:12px;font-weight:800;letter-spacing:2px}h1{margin:0 0 14px;font-size:clamp(30px,7vw,42px)}p{color:#c2cbe0;line-height:1.7;margin:0}.dot{display:inline-block;width:8px;height:8px;margin-right:8px;border-radius:50%;background:#b8f36b}</style></head><body><main class="panel"><div class="mark">EK</div><div class="eyebrow"><span class="dot"></span>MAINTENANCE UNDERWAY</div><h1>We’ll be back shortly.</h1><p>EFoot KING is being updated with improvements and new features. Please check back soon. Thank you for your patience.</p></main></body></html>';
+ return res.status(503).type('html').send(html);
+}));
 app.get(['/admin', '/admin/'], (_req, res) => { res.set('Cache-Control', 'no-store'); res.sendFile(path.join(__dirname, 'public', 'admin.html')); });
 app.use(express.static(path.join(__dirname, 'public')));
 app.use('/api/orders', rateLimit({ windowMs: 15 * 60 * 1000, limit: 8, standardHeaders: 'draft-7', legacyHeaders: false }));
@@ -249,6 +280,20 @@ const requireAdmin=asyncRoute(async(req,res,next) => {
  if(!await adminValid(req)) return res.status(401).json({error:'Unauthorized or session expired. Please sign in again.'});
  next();
 });
+app.get('/api/admin/maintenance',requireAdmin,asyncRoute(async (_req,res) => {
+ const enabled = await readMaintenanceMode(true);
+ res.set('Cache-Control','no-store');
+ res.json({enabled});
+}));
+app.post('/api/admin/maintenance',requireAdmin,asyncRoute(async (req,res) => {
+ if (typeof req.body?.enabled !== 'boolean') return res.status(400).json({error:'Choose whether maintenance mode should be on or off.'});
+ const enabled = req.body.enabled;
+ await query("INSERT INTO site_settings (key,value,updated_at) VALUES ('maintenance_mode',$1,CURRENT_TIMESTAMP) ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value,updated_at=CURRENT_TIMESTAMP",[String(enabled)]);
+ maintenanceCache.enabled = enabled;
+ maintenanceCache.checkedAt = Date.now();
+ res.set('Cache-Control','no-store');
+ res.json({ok:true,enabled,message:enabled?'Maintenance mode is ON. Customers will see the maintenance page.':'Maintenance mode is OFF. The customer website is open.'});
+}));
 app.post('/api/admin/logout',requireAdmin,asyncRoute(async(req,res) => {
  const token=String(req.get('x-admin-token')||'').trim();
  await query('UPDATE admin_sessions SET revoked_at=CURRENT_TIMESTAMP WHERE token_hash=$1 AND revoked_at IS NULL',[sessionTokenHash(token)]);
@@ -399,4 +444,4 @@ app.use((err,_req,res,_next) => {
  console.error('Request failed:',err.message);
  res.status(500).json({error:'A server error occurred. Please try again shortly.'});
 });
-app.listen(port,()=>console.log('EFoot KING site listening on '+port+' with PostgreSQL connected'));
+initializeSiteSettings().then(() => app.listen(port,()=>console.log('EFoot KING site listening on '+port+' with PostgreSQL connected'))).catch(error => { console.error('Could not initialize site settings:',error); process.exit(1); });
