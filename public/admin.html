@@ -121,6 +121,14 @@
       </section>
       <section id="settings-view" hidden>
         <div class="admin-panel" style="margin-top:12px">
+          <h2 style="font:600 20px 'Space Grotesk';margin:0 0 8px">Website maintenance</h2>
+          <p class="muted">Temporarily close the customer-facing website while you add or update features. Your private admin portal stays available, and Safaricom payment callbacks for existing orders will continue to be received.</p>
+          <div class="notice" id="maintenance-status" role="status" aria-live="polite">Checking maintenance status…</div>
+          <div class="admin-actions"><button class="button primary" id="maintenance-toggle" type="button" disabled>Checking status…</button></div>
+          <p class="table-note">When ON, customers cannot browse the site, place new orders, or start new payments. Existing orders and records are preserved. Turn it OFF when your updates are complete.</p>
+          <p class="admin-message" id="maintenance-message" role="status" aria-live="polite"></p>
+        </div>
+        <div class="admin-panel" style="margin-top:12px">
           <h2 style="font:600 20px 'Space Grotesk';margin:0 0 8px">Share your website</h2>
           <p class="muted">Copy these links and send them to customers. Your private admin link is not included.</p>
           <label for="customer-site-link">Main customer website
@@ -143,7 +151,7 @@
       <p class="admin-message" id="admin-msg" role="status" aria-live="polite"></p>
     </section>
   </main>
-  <script src="/admin.js?v=20261223-2" defer></script>
+  <script src="/admin.js?v=20261228-1" defer></script>
   <script src="/admin-install.js" defer></script>
 </body>
 </html>
