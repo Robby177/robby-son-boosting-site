@@ -10,7 +10,7 @@
     event.preventDefault();
     installPrompt = event;
     button.disabled = false;
-    button.setAttribute('aria-label', 'Install Robby Son Admin app');
+    button.setAttribute('aria-label', 'Install EFoot KING Admin app');
   });
 
   button.addEventListener('click', async () => {
@@ -43,6 +43,6 @@
     });
   }
 
-  button.title = 'Install the Robby Son Admin app on this device';
+  button.title = 'Install the EFoot KING Admin app on this device';
   button.setAttribute('aria-label', originalLabel || 'Install admin app');
 })();
