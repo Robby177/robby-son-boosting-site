@@ -236,14 +236,51 @@
       target.append(card);
     });
   }
+  function renderMaintenance(data) {
+    const enabled = Boolean(data?.enabled);
+    const status = $('#maintenance-status');
+    const button = $('#maintenance-toggle');
+    if (!status || !button) return;
+    status.textContent = enabled
+      ? 'MAINTENANCE IS ON — customers see the maintenance page. Admin access and payment callbacks remain available.'
+      : 'WEBSITE IS LIVE — customers can browse and place orders.';
+    status.style.borderColor = enabled ? '#ffbd69' : '#b8f36b55';
+    button.textContent = enabled ? 'Turn maintenance OFF' : 'Turn maintenance ON';
+    button.className = enabled ? 'button ghost' : 'button primary';
+    button.disabled = false;
+    button.dataset.enabled = String(enabled);
+  }
+  $('#maintenance-toggle').addEventListener('click', async () => {
+    const button = $('#maintenance-toggle');
+    const currentlyEnabled = button.dataset.enabled === 'true';
+    const nextEnabled = !currentlyEnabled;
+    if (nextEnabled && !window.confirm('Turn ON maintenance mode? Customers will temporarily be unable to use the website or place new orders. Your admin portal and existing M-Pesa callbacks will remain available.')) return;
+    button.disabled = true;
+    button.textContent = 'Saving…';
+    try {
+      const result = await api('/api/admin/maintenance', {
+        method: 'POST',
+        headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({enabled: nextEnabled})
+      });
+      renderMaintenance({enabled: result.enabled});
+      say($('#maintenance-message'), result.message || 'Maintenance setting saved.');
+    } catch (error) {
+      button.disabled = false;
+      button.textContent = currentlyEnabled ? 'Turn maintenance OFF' : 'Turn maintenance ON';
+      say($('#maintenance-message'), error.message, true);
+    }
+  });
   async function refreshData(showMessage = true) {
     if (showMessage) say(adminMsg,'Refreshing dashboard…');
-    const [summary,orders,customers,installData] = await Promise.all([
+    const [summary,orders,customers,installData,maintenance] = await Promise.all([
       api('/api/admin/summary'),
       api('/api/admin/orders?limit=300'),
       api('/api/admin/customers'),
-      api('/api/admin/app-installs')
+      api('/api/admin/app-installs'),
+      api('/api/admin/maintenance')
     ]);
+    renderMaintenance(maintenance);
     if (!Array.isArray(orders) || !Array.isArray(customers) || !Array.isArray(installData.installs)) throw new Error('The server returned an unexpected dashboard response.');
     const currentLatest = updateSummary(summary);
     const newestInstall = installData.installs.reduce((max,item)=>Math.max(max,Number(item.id)||0),0);
