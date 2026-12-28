@@ -1,8 +1,8 @@
 {
   "id": "/admin",
-  "name": "Robby Son Admin",
-  "short_name": "Robby Admin",
-  "description": "Private Robby Son order management dashboard.",
+  "name": "EFoot KING Admin",
+  "short_name": "EFoot KING Admin",
+  "description": "Private EFoot KING order management dashboard.",
   "start_url": "/admin",
   "scope": "/",
   "display": "standalone",
