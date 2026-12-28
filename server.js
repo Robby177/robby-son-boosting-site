@@ -399,4 +399,4 @@ app.use((err,_req,res,_next) => {
  console.error('Request failed:',err.message);
  res.status(500).json({error:'A server error occurred. Please try again shortly.'});
 });
-app.listen(port,()=>console.log('Robby Son site listening on '+port+' with PostgreSQL connected'));
+app.listen(port,()=>console.log('EFoot KING site listening on '+port+' with PostgreSQL connected'));
