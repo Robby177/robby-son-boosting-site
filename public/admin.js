@@ -336,19 +336,26 @@
       document.querySelectorAll('[data-tab]').forEach(tab => tab.setAttribute('aria-pressed',String(tab === button)));
     });
   });
-  $('#logout').addEventListener('click',() => {
-    stopPolling();
-    token = '';
-    allOrders = [];
-    allCustomers = [];
-    ordersBody.replaceChildren();
-    $('#customers').replaceChildren();
-    dashboard.hidden = true;
-    login.hidden = false;
-    $('#password').value = '';
-    $('#search').value = '';
-    $('#customer-search').value = '';
-    say(loginMsg,'You have signed out.');
+  $('#logout').addEventListener('click',async () => {
+    const hadToken=Boolean(token);
+    try {
+      if(hadToken) await api('/api/admin/logout',{method:'POST'});
+      say(loginMsg,'You have signed out. Your server session has been revoked.');
+    } catch (_) {
+      say(loginMsg,'Signed out on this device. Server-side revocation could not be confirmed.',true);
+    } finally {
+      stopPolling();
+      token = '';
+      allOrders = [];
+      allCustomers = [];
+      ordersBody.replaceChildren();
+      $('#customers').replaceChildren();
+      dashboard.hidden = true;
+      login.hidden = false;
+      $('#password').value = '';
+      $('#search').value = '';
+      $('#customer-search').value = '';
+    }
   });
   if ('Notification' in window && Notification.permission === 'default') {
     // Browser notifications are optional; dashboard alerts work without permission.
