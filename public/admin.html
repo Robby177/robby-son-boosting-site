@@ -55,6 +55,15 @@
     .customer{padding:14px;background:#111a31;border:1px solid #ffffff16;border-radius:11px;min-width:0}
     .customer strong{display:block;overflow-wrap:anywhere}.customer small{display:block;color:#9da8c2;margin:4px 0 10px;overflow-wrap:anywhere}.customer-meta{display:flex;gap:14px;flex-wrap:wrap;color:#c8d1e3;font-size:10px}
     .notice{padding:12px 14px;background:#24304a;border:1px solid #b8f36b55;border-radius:10px;color:#dce7d0;font-size:11px;line-height:1.6;margin:14px 0}
+    /* Wide, landscape arrangement for admin feature panels */
+    #settings-view{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;align-items:stretch}
+    #settings-view>.admin-panel{margin-top:12px!important;min-width:0;display:flex;flex-direction:column}
+    #settings-view>.admin-panel .admin-actions{margin-top:auto}
+    #settings-view>.admin-panel label{min-width:0}
+    #settings-view>.admin-panel input{width:100%;min-width:0}
+    .tabs{display:flex;flex-direction:row;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;padding:2px 0 8px;scrollbar-width:thin}
+    .tabs .tab{flex:0 0 auto;white-space:nowrap}
+    @media(max-width:760px){#settings-view{grid-template-columns:1fr}}
     .install-admin-button{display:inline-flex!important;align-items:center;justify-content:center;gap:9px;min-height:48px!important;padding:0 20px!important;background:#b8f36b!important;color:#10152a!important;border:2px solid #e0ffad!important;border-radius:12px!important;font-weight:900!important;font-size:14px!important;letter-spacing:.5px;box-shadow:0 5px 18px #b8f36b55,0 0 0 3px #b8f36b20;white-space:nowrap}
     .install-admin-button:focus-visible{outline:3px solid #fff;outline-offset:3px}
     .install-admin-button:active{transform:translateY(1px)}
@@ -151,7 +160,7 @@
       <p class="admin-message" id="admin-msg" role="status" aria-live="polite"></p>
     </section>
   </main>
-  <script src="/admin.js?v=20261228-1" defer></script>
+  <script src="/admin.js?v=20261228-2" defer></script>
   <script src="/admin-install.js" defer></script>
 </body>
 </html>
