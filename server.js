@@ -168,7 +168,7 @@ app.post('/api/mpesa/callback',asyncRoute(async(req,res)=>{
  }
  const statusCheck=await mpesaQueryStatus(checkout).catch(error=>({confirmed:false,responseCode:'',resultCode:'',description:error.message||'Safaricom status verification was unavailable.'}));
  if(!statusCheck.confirmed) {
-  await query("UPDATE orders SET payment_code=$1,mpesa_receipt=$1,mpesa_result_code='pending_verification',status='Awaiting approval' WHERE id=$2 AND payment_verified=0 AND mpesa_checkout_request_id=$3",[receipt,order.id,checkout]);
+  await query("UPDATE orders SET payment_code=$1,mpesa_result_code='pending_verification',status='Awaiting approval' WHERE id=$2 AND payment_verified=0 AND mpesa_checkout_request_id=$3",[receipt,order.id,checkout]);
   await query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[order.id,'mpesa_callback_pending_verification','Callback receipt '+receipt+' matched the expected amount and phone, but Safaricom STK status query was not conclusive. Result code: '+statusCheck.resultCode+'. '+statusCheck.description]);
   return res.json({ResultCode:0,ResultDesc:'Payment recorded for manual verification'});
  }
