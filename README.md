@@ -1,4 +1,4 @@
-# ROBBY SON — Growth Studio
+# EFOOT KING — Social Growth Studio
 
 A responsive storefront for legitimate social media promotion and audience-building requests across TikTok, Instagram and Facebook.
 
