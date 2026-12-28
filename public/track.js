@@ -42,7 +42,7 @@
     if(data.status==='Awaiting approval')message.textContent='Your payment code has been submitted. Your order is awaiting admin payment verification and approval.';
     else if(data.status==='Payment received')message.textContent='Payment received successfully. Your service will be provided within 2–3 days after payment confirmation.';
     else if(data.status==='In progress')message.textContent='Your service is in progress. Delivery is expected within 2–3 days after payment confirmation.';
-    else if(data.status==='Completed')message.textContent='Your service has been delivered. Thank you for choosing Robby Son.';
+    else if(data.status==='Completed')message.textContent='Your service has been delivered. Thank you for choosing EFoot KING.';
     else if(data.status==='Rejected')message.textContent='This order was not accepted. Please contact the business for the next steps.';
     else if(data.status==='Awaiting review')message.textContent='Your order is awaiting review.';
     else message.textContent='Your order details are saved. Complete payment to finish checkout.';
