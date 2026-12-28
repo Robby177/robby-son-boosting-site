@@ -157,13 +157,14 @@ app.get('/api/payment-config',(_req,res)=>{
  res.json({mpesaReady:cfg.configured});
 });
 app.post('/api/orders/:id/stk-push',rateLimit({windowMs:15*60*1000,limit:4,standardHeaders:'draft-7',legacyHeaders:false}),asyncRoute(async(req,res)=>{
- const id=Number(req.params.id),email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'';
+ const id=Number(req.params.id),email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'',access=typeof req.body?.accessToken==='string'?req.body.accessToken.trim():'';
  if(!Number.isSafeInteger(id)||id<1||!/^\S+@\S+\.\S+$/.test(email)) return res.status(400).json({error:'Enter a valid order number and checkout email.'});
  const cfg=mpesaSettings();
  if(!cfg.configured) return res.status(503).json({error:'Automatic M-Pesa is not ready. The business must finish Safaricom Go Live and configure the required Daraja settings.'});
- const found=await query('SELECT id,email,phone,amount,status,payment_verified,mpesa_checkout_request_id FROM orders WHERE id=$1 AND email=$2',[id,email]);
+ const found=await query('SELECT id,email,phone,amount,status,payment_verified,mpesa_checkout_request_id,tracking_token_hash FROM orders WHERE id=$1 AND email=$2',[id,email]);
  const order=found.rows[0];
  if(!order) return res.status(404).json({error:'Order not found. Check the order number and email.'});
+ if(order.tracking_token_hash && !safeTokenMatches(order.tracking_token_hash,access)) return res.status(403).json({error:'A valid tracking access code is required for this order.'});
  if(Number(order.payment_verified)===1) return res.status(409).json({error:'This order is already paid.'});
  if(order.status!=='Awaiting payment'||Number(order.amount)<1) return res.status(409).json({error:'This order is not ready for payment.'});
  if(Number(order.amount)>250000) return res.status(409).json({error:'This order exceeds Safaricom’s KSh 250,000 M-Pesa Express transaction limit. Please split it into smaller orders.'});
@@ -398,11 +399,12 @@ app.patch('/api/admin/orders/:id',requireAdmin,asyncRoute(async (req,res) => {
  } finally { client.release(); }
 }));
 app.post('/api/orders/:id/payment-code',rateLimit({windowMs:15*60*1000,limit:5,standardHeaders:'draft-7',legacyHeaders:false}),asyncRoute(async(req,res)=>{
- const id=Number(req.params.id),email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'',code=typeof req.body?.paymentCode==='string'?req.body.paymentCode.trim().toUpperCase():'';
+ const id=Number(req.params.id),email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'',code=typeof req.body?.paymentCode==='string'?req.body.paymentCode.trim().toUpperCase():'',access=typeof req.body?.accessToken==='string'?req.body.accessToken.trim():'';
  if(!Number.isSafeInteger(id)||id<1||!/^\S+@\S+\.\S+$/.test(email)||!/^[A-Z0-9]{6,30}$/.test(code))return res.status(400).json({error:'Enter your checkout email and a valid M-Pesa transaction code.'});
- const orderResult=await query('SELECT id,status,amount FROM orders WHERE id=$1 AND email=$2',[id,email]);
+ const orderResult=await query('SELECT id,status,amount,tracking_token_hash FROM orders WHERE id=$1 AND email=$2',[id,email]);
  const order=orderResult.rows[0];
  if(!order)return res.status(404).json({error:'We could not find an order matching those details.'});
+ if(order.tracking_token_hash && !safeTokenMatches(order.tracking_token_hash,access)) return res.status(403).json({error:'A valid tracking access code is required for this order.'});
  if(order.status!=='Awaiting payment'||Number(order.amount)<1)return res.status(409).json({error:'Your order is not currently awaiting payment.'});
  const client=await pool.connect();
  try {
@@ -427,10 +429,14 @@ app.post('/api/orders/:id/payment-code',rateLimit({windowMs:15*60*1000,limit:5,s
 
 app.post('/api/orders/:id/details',rateLimit({windowMs:15*60*1000,limit:5,standardHeaders:'draft-7',legacyHeaders:false}),asyncRoute(async(req,res)=>{
  const id=Number(req.params.id),email=typeof req.body?.email==='string'?req.body.email.trim().toLowerCase():'';
+ const access=typeof req.body?.accessToken==='string'?req.body.accessToken.trim():'';
  const profile=typeof req.body?.profile==='string'?req.body.profile.trim():'';
  const goal=typeof req.body?.goal==='string'?req.body.goal.trim():'';
  if(!Number.isSafeInteger(id)||id<1||!/^\S+@\S+\.\S+$/.test(email)||!profile||profile.length>300||!validPublicUrl(profile)||!goal||goal.length>1000)
   return res.status(400).json({error:'Enter a valid public profile/page link and order details.'});
+ const auth=await query('SELECT tracking_token_hash FROM orders WHERE id=$1 AND email=$2',[id,email]);
+ if(!auth.rowCount)return res.status(404).json({error:'We could not find an order matching those details.'});
+ if(auth.rows[0].tracking_token_hash && !safeTokenMatches(auth.rows[0].tracking_token_hash,access)) return res.status(403).json({error:'A valid tracking access code is required for this order.'});
  const client=await pool.connect();
  try {
   await client.query('BEGIN');
