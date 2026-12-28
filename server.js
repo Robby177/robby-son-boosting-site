@@ -34,7 +34,7 @@ async function readMaintenanceMode(force = false) {
  return maintenanceCache.enabled;
 }
 async function initializeSiteSettings() {
- await query("CREATE TABLE IF NOT EXISTS site_settings (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP)");
+ // The table is provisioned by the database migration; runtime only needs row-level access.
  await query("INSERT INTO site_settings (key,value) VALUES ('maintenance_mode','false') ON CONFLICT (key) DO NOTHING");
 }
 app.use(asyncRoute(async (req, res, next) => {
