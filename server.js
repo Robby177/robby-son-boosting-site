@@ -1,6 +1,5 @@
 const express = require('express');
 const helmet = require('helmet');
-const rateLimit = require('express-rate-limit');
 const { Pool } = require('pg');
 const crypto = require('crypto');
 const path = require('path');
@@ -18,6 +17,24 @@ const pool = new Pool({
 });
 const query = (text, values = []) => pool.query(text, values);
 const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+function rateLimit({windowMs,limit}) {
+ return asyncRoute(async(req,res,next)=>{
+  const key=String(req.baseUrl||'')+String(req.path||'')+':'+String(req.ip||req.socket?.remoteAddress||'unknown');
+  const r=await query(`INSERT INTO api_rate_limits (rate_key,window_started_at,hits,blocked_until) VALUES ($1,CURRENT_TIMESTAMP,1,NULL)
+   ON CONFLICT(rate_key) DO UPDATE SET hits=CASE WHEN api_rate_limits.window_started_at<=CURRENT_TIMESTAMP-($2*INTERVAL '1 millisecond') THEN 1 ELSE api_rate_limits.hits+1 END,
+   window_started_at=CASE WHEN api_rate_limits.window_started_at<=CURRENT_TIMESTAMP-($2*INTERVAL '1 millisecond') THEN CURRENT_TIMESTAMP ELSE api_rate_limits.window_started_at END,
+   blocked_until=CASE WHEN (CASE WHEN api_rate_limits.window_started_at<=CURRENT_TIMESTAMP-($2*INTERVAL '1 millisecond') THEN 1 ELSE api_rate_limits.hits+1 END)>$3 THEN CURRENT_TIMESTAMP+($2*INTERVAL '1 millisecond') ELSE NULL END RETURNING hits,blocked_until`,[key,windowMs,limit]);
+  if(Number(r.rows[0].hits)>limit){res.set('Retry-After',String(Math.max(1,Math.ceil((new Date(r.rows[0].blocked_until||Date.now()+windowMs).getTime()-Date.now())/1000))));return res.status(429).json({error:'Too many requests. Please wait before trying again.'});}
+  next();
+ });
+}
+function base32Decode(value){const a='ABCDEFGHIJKLMNOPQRSTUVWXYZ234567';let bits=0,buf=0,out=[];for(const ch of String(value||'').replace(/=+$/,'').toUpperCase()){const v=a.indexOf(ch);if(v<0)throw new Error('Invalid TOTP secret');buf=(buf<<5)|v;bits+=5;if(bits>=8){out.push((buf>>(bits-8))&255);bits-=8;}}return Buffer.from(out);}
+function validTotp(code){
+ const secret=String(process.env.ADMIN_TOTP_SECRET||'').trim();if(!secret||!/^[0-9]{6}$/.test(String(code||'')))return false;
+ const key=base32Decode(secret),now=Math.floor(Date.now()/30000);
+ for(let d=-1;d<=1;d++){const b=Buffer.alloc(8);b.writeBigUInt64BE(BigInt(now+d));const h=crypto.createHmac('sha1',key).update(b).digest(),o=h[h.length-1]&15;const n=((h[o]&127)<<24)|(h[o+1]<<16)|(h[o+2]<<8)|h[o+3];const expected=String(n%1000000).padStart(6,'0');const x=Buffer.from(expected),y=Buffer.from(String(code));if(x.length===y.length&&crypto.timingSafeEqual(x,y))return true;}
+ return false;
+}
 
 app.disable('x-powered-by');
 app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"], fontSrc: ["'self'", "https://fonts.gstatic.com"], imgSrc: ["'self'", "data:"], scriptSrc: ["'self'"] } } }));
@@ -276,6 +293,8 @@ app.post('/api/admin/login', rateLimit({windowMs:15*60*1000,limit:5,standardHead
  const supplied=Buffer.from(String(req.body?.password||''));
  const configured=process.env.ADMIN_PASSWORD;
  if(!configured) return res.status(503).json({error:'Admin access is not configured yet.'});
+ if(!process.env.ADMIN_TOTP_SECRET) return res.status(503).json({error:'Admin two-factor authentication is not configured.'});
+ if(!validTotp(req.body?.code)) return res.status(401).json({error:'The authenticator code is invalid or expired. Check your app and try again.'});
  const expected=Buffer.from(configured);
  if(supplied.length!==expected.length||!crypto.timingSafeEqual(supplied,expected)) return res.status(401).json({error:'Incorrect password.'});
  const token=crypto.randomBytes(32).toString('hex');
@@ -447,6 +466,7 @@ app.post('/api/admin/orders/:id/verify-payment',requireAdmin,asyncRoute(async (r
    await client.query('ROLLBACK');
    return res.status(409).json({error:'Payment has already been verified for this order. Refresh the dashboard.'});
   }
+  if(req.body?.confirmManualPayment!==true){await client.query('ROLLBACK');return res.status(400).json({error:'Confirm that you checked the exact M-Pesa receipt and amount before approving this manual payment.'});}
   if (!String(order.payment_code||'').trim()) {
    await client.query('ROLLBACK');
    return res.status(409).json({error:'This order has no M-Pesa transaction code. Confirm payment directly before verifying.'});
@@ -461,7 +481,7 @@ app.post('/api/admin/orders/:id/verify-payment',requireAdmin,asyncRoute(async (r
    return res.status(409).json({error:'This M-Pesa transaction code is attached to another order. Review both orders before approving.'});
   }
   await client.query("UPDATE orders SET payment_verified=1,payment_verified_at=CURRENT_TIMESTAMP,status='Payment received' WHERE id=$1",[id]);
-  await client.query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[id,'payment_verified','Admin manually verified the M-Pesa transaction.']);
+  await client.query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[id,'manual_payment_verified','Admin manually checked the M-Pesa receipt and amount, then approved payment.']);
   await client.query('COMMIT');
   res.json({ok:true,status:'Payment received',message:'Payment verified and order approved.'});
  } catch (error) {
