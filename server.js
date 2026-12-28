@@ -22,6 +22,8 @@ const asyncRoute = fn => (req, res, next) => Promise.resolve(fn(req, res, next))
 app.disable('x-powered-by');
 app.use(helmet({ contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], styleSrc: ["'self'", "'unsafe-inline'", "https://fonts.googleapis.com"], fontSrc: ["'self'", "https://fonts.gstatic.com"], imgSrc: ["'self'", "data:"], scriptSrc: ["'self'"] } } }));
 app.use(express.json({ limit: '20kb' }));
+// Prevent browsers and intermediaries from caching API responses containing order or admin data.
+app.use('/api', (_req,res,next) => { res.set('Cache-Control','no-store, max-age=0'); next(); });
 
 // Maintenance mode is stored in PostgreSQL so it survives restarts and deploys.
 const maintenanceCache = { enabled: false, checkedAt: 0 };
@@ -367,11 +369,25 @@ app.post('/api/orders/:id/payment-code',rateLimit({windowMs:15*60*1000,limit:5,s
  const order=orderResult.rows[0];
  if(!order)return res.status(404).json({error:'We could not find an order matching those details.'});
  if(order.status!=='Awaiting payment'||Number(order.amount)<1)return res.status(409).json({error:'Your order is not currently awaiting payment.'});
- const duplicate=await query('SELECT id FROM orders WHERE UPPER(payment_code)=$1 AND id<>$2 LIMIT 1',[code,id]);
- if(duplicate.rowCount)return res.status(409).json({error:'This M-Pesa transaction code has already been submitted.'});
- await query("UPDATE orders SET payment_code=$1,status='Awaiting approval' WHERE id=$2",[code,id]);
- await query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[id,'payment_code_submitted','Customer submitted an M-Pesa code; order is awaiting admin payment verification and approval.']);
- res.json({ok:true,message:'Payment code submitted. Your order is now awaiting admin approval.'});
+ const client=await pool.connect();
+ try {
+  await client.query('BEGIN');
+  const locked=await client.query('SELECT id,status,payment_code FROM orders WHERE id=$1 AND email=$2 FOR UPDATE',[id,email]);
+  const current=locked.rows[0];
+  if(!current){await client.query('ROLLBACK');return res.status(404).json({error:'We could not find an order matching those details.'});}
+  if(current.status!=='Awaiting payment'){await client.query('ROLLBACK');return res.status(409).json({error:'Your order is not currently awaiting payment.'});}
+  const duplicate=await client.query('SELECT id FROM orders WHERE UPPER(payment_code)=$1 AND id<>$2 LIMIT 1',[code,id]);
+  if(duplicate.rowCount){await client.query('ROLLBACK');return res.status(409).json({error:'This M-Pesa transaction code has already been submitted.'});}
+  await client.query("UPDATE orders SET payment_code=$1,status='Awaiting approval' WHERE id=$2",[code,id]);
+  await client.query('INSERT INTO admin_audit (order_id,action,details) VALUES ($1,$2,$3)',[id,'payment_code_submitted','Customer submitted an M-Pesa code; order is awaiting admin payment verification and approval.']);
+  await client.query('COMMIT');
+  res.set('Cache-Control','no-store');
+  res.json({ok:true,message:'Payment code submitted. Your order is now awaiting admin approval.'});
+ } catch(error) {
+  try { await client.query('ROLLBACK'); } catch (_) {}
+  if(error.code==='23505') return res.status(409).json({error:'This M-Pesa transaction code has already been submitted.'});
+  throw error;
+ } finally { client.release(); }
 }));
 
 app.post('/api/orders/:id/details',rateLimit({windowMs:15*60*1000,limit:5,standardHeaders:'draft-7',legacyHeaders:false}),asyncRoute(async(req,res)=>{
