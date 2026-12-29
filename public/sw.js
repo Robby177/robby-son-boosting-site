@@ -1,4 +1,4 @@
-const CACHE='efoot-king-shell-v4';
+const CACHE='efoot-king-shell-v5';
 const SHELL=['/','/styles.css','/app.js','/track.html','/track.js','/manifest.webmanifest','/icons/robby-son.svg'];
 self.addEventListener('install',event=>{
  event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(SHELL)).then(()=>self.skipWaiting()));
